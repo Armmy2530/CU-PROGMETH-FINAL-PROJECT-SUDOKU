@@ -1,0 +1,159 @@
+@startuml
+title Sudoku Studio - Commands, Game Session, Persistence & Themes
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+package "logic.command" {
+    interface GameCommand {
+        + execute() : boolean
+        + undo() : void
+        + getDescription() : String
+    }
+
+    abstract class AbstractCellCommand {
+        - board : AbstractSudokuBoard
+        - position : BoardPosition
+        - previousValue : int
+        - previousNotes : Set<Integer>
+        - executed : boolean
+        # AbstractCellCommand(board : AbstractSudokuBoard, position : BoardPosition)
+        + execute() : boolean
+        + undo() : void
+        # {abstract} applyToCell(cell : Cell) : boolean
+        # undoAdditionalEffects() : void
+    }
+
+    class SetValueCommand
+    class ToggleNoteCommand
+    class EraseCellCommand
+    class ApplyHintCommand {
+        - board : AbstractSudokuBoard
+        - hintStep : HintStep
+        - delegateSetCommand : SetValueCommand
+        - previousNotesByCell : Map<BoardPosition, Set<Integer>>
+        + execute() : boolean
+        + undo() : void
+    }
+
+    class CommandHistory {
+        - undoStack : Deque<GameCommand>
+        - redoStack : Deque<GameCommand>
+        + executeCommand(command : GameCommand) : boolean
+        + undo() : boolean
+        + redo() : boolean
+        + canUndo() : boolean
+        + canRedo() : boolean
+    }
+}
+
+package "logic.persistence" {
+    class StorageException
+    class GameSnapshot <<final>>
+    interface GameStorage {
+        + saveGame(snapshot : GameSnapshot, filePath : Path) : void
+        + loadGame(filePath : Path) : GameSnapshot
+        + exportPuzzle(board : AbstractSudokuBoard, filePath : Path) : void
+        + importPuzzle(filePath : Path) : AbstractSudokuBoard
+        + parsePuzzleString(variant : VariantType, puzzleText : String) : AbstractSudokuBoard
+    }
+    class FileGameStorage
+}
+
+package "logic.game" {
+    enum GameStatus {
+        NOT_STARTED
+        PLAYING
+        PAUSED
+        WON
+        LOST
+        CREATING_BOARD
+    }
+    enum InputMode {
+        PEN
+        NOTE
+        ERASE
+    }
+    class BoardValidationResult <<final>>
+    interface GameStateListener
+    class GameTimer {
+        - elapsedSeconds : AtomicLong
+        - running : AtomicBoolean
+        - tickListeners : List<LongConsumer>
+        + start() : void
+        + pause() : void
+        + resume() : void
+        + reset() : void
+        + tickOnce() : void
+        + formatTime() : String
+    }
+    class GameSession {
+        - board : AbstractSudokuBoard
+        - solutionBoard : AbstractSudokuBoard
+        - difficulty : Difficulty
+        - status : GameStatus
+        - inputMode : InputMode
+        - mistakes : int
+        - maxMistakes : int
+        - hintsUsed : int
+        + startNewGame(variant : VariantType, difficulty : Difficulty) : void
+        + startGameFromPuzzle(puzzle : AbstractSudokuBoard, difficulty : Difficulty) : void
+        + enterBoardCreator(variant : VariantType) : void
+        + validateCreatorBoard() : BoardValidationResult
+        + placeDigit(row : int, col : int, digit : int) : boolean
+        + requestHint() : Optional<HintStep>
+        + requestAndApplyHint() : Optional<HintStep>
+        + undo() : boolean
+        + redo() : boolean
+        + createSnapshot() : GameSnapshot
+        + restoreFromSnapshot(snapshot : GameSnapshot) : void
+    }
+}
+
+package "logic.theme" {
+    enum ThemeColorRole
+    class ThemePalette <<final>>
+    enum ThemePreset
+    interface ThemeListener {
+        + onThemeChanged(newPalette : ThemePalette) : void
+    }
+    class ThemeManager {
+        - currentPalette : ThemePalette
+        - customThemes : Map<String, ThemePalette>
+        - listeners : List<ThemeListener>
+        + applyPreset(preset : ThemePreset) : void
+        + applyPalette(palette : ThemePalette) : void
+        + updateColor(role : ThemeColorRole, hexColor : String) : void
+        + savePalette(palette : ThemePalette, filePath : Path) : void
+        + loadPalette(filePath : Path) : ThemePalette
+    }
+}
+
+GameCommand <|.. AbstractCellCommand
+AbstractCellCommand <|-- SetValueCommand
+AbstractCellCommand <|-- ToggleNoteCommand
+AbstractCellCommand <|-- EraseCellCommand
+GameCommand <|.. ApplyHintCommand
+ApplyHintCommand o-- SetValueCommand
+CommandHistory o-- "*" GameCommand
+
+GameStorage <|.. FileGameStorage
+GameStorage ..> GameSnapshot
+FileGameStorage ..> StorageException
+
+GameSession *-- CommandHistory
+GameSession *-- GameTimer
+GameSession --> GameStatus
+GameSession --> InputMode
+GameSession o-- "*" GameStateListener
+GameSession ..> BoardValidationResult
+GameSession ..> GameStorage
+GameSession ..> GameSnapshot
+
+ThemeManager --> ThemePalette
+ThemeManager o-- "*" ThemeListener
+ThemePreset ..> ThemePalette
+ThemePalette --> ThemeColorRole
+ThemeManager ..> StorageException
+
+@enduml
