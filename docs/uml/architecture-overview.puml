@@ -1,0 +1,66 @@
+@startuml
+title Sudoku Studio - Package Architecture Overview (Phase 0)
+
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+package "application" {
+    class Main {
+        + start(Stage)
+        + {static} main(String[])
+    }
+}
+
+package "gui (Mai - JavaFX & Audio)" {
+    package "gui.view" {
+    }
+    package "gui.component" {
+    }
+    package "gui.controller" {
+    }
+    package "gui.audio" {
+    }
+}
+
+package "logic (Armmy - Pure Java, Zero JavaFX)" {
+    package "logic.board" {
+    }
+    package "logic.solver" {
+    }
+    package "logic.command" {
+    }
+    package "logic.game" {
+    }
+    package "logic.persistence" {
+    }
+    package "logic.theme" {
+    }
+}
+
+Main --> gui.view
+Main --> logic.game
+Main --> logic.theme
+
+gui.view --> gui.component
+gui.view --> gui.controller
+gui.controller --> gui.audio
+gui.controller --> logic.game
+gui.controller --> logic.theme
+gui.component ..> logic.board
+gui.component ..> logic.theme
+
+logic.game --> logic.board
+logic.game --> logic.solver
+logic.game --> logic.command
+logic.game --> logic.persistence
+logic.solver --> logic.board
+logic.command --> logic.board
+logic.persistence --> logic.board
+
+note right of logic
+  Strict Boundary (ADR-0002):
+  Zero javafx.* imports allowed.
+  100% headless JUnit 5 testable.
+end note
+
+@enduml
