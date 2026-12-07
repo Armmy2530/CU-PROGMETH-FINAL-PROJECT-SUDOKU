@@ -1,0 +1,138 @@
+@startuml
+title Sudoku Studio - Solvers, Hint Engine & Generator (logic.solver)
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+package "logic.solver" {
+
+    interface SudokuSolver {
+        + solve(board : AbstractSudokuBoard) : boolean
+        + findSolution(board : AbstractSudokuBoard) : Optional<AbstractSudokuBoard>
+        + countSolutions(board : AbstractSudokuBoard, limit : int) : int
+        + isSolvable(board : AbstractSudokuBoard) : boolean
+        + hasUniqueSolution(board : AbstractSudokuBoard) : boolean
+    }
+
+    class BacktrackingSolver {
+        + BacktrackingSolver()
+        + solve(board : AbstractSudokuBoard) : boolean
+        + solveRandomized(board : AbstractSudokuBoard, random : Random) : boolean
+        + findSolution(board : AbstractSudokuBoard) : Optional<AbstractSudokuBoard>
+        + countSolutions(board : AbstractSudokuBoard, limit : int) : int
+        + isSolvable(board : AbstractSudokuBoard) : boolean
+        + hasUniqueSolution(board : AbstractSudokuBoard) : boolean
+    }
+
+    enum HintActionType {
+        SET_VALUE
+        ELIMINATE_CANDIDATES
+        - displayName : String
+        + getDisplayName() : String
+    }
+
+    class HintStep <<final>> {
+        - strategyName : String
+        - actionType : HintActionType
+        - targetPosition : BoardPosition
+        - suggestedValue : int
+        - relatedPositions : Set<BoardPosition>
+        - eliminations : Map<BoardPosition, Set<Integer>>
+        - explanation : String
+        + {static} placement(...) : HintStep
+        + {static} elimination(...) : HintStep
+        + toDetailedString() : String
+    }
+
+    interface HintStrategy {
+        + getStrategyName() : String
+        + getDifficultyRank() : int
+        + findHint(board : AbstractSudokuBoard) : Optional<HintStep>
+        + findHint(board : AbstractSudokuBoard, candidates : Map<BoardPosition, Set<Integer>>) : Optional<HintStep>
+    }
+
+    abstract class AbstractHintStrategy {
+        - strategyName : String
+        - difficultyRank : int
+        # AbstractHintStrategy(strategyName : String, difficultyRank : int)
+        + getStrategyName() : String
+        + getDifficultyRank() : int
+        + findHint(board : AbstractSudokuBoard) : Optional<HintStep>
+        # computeCandidateMap(board : AbstractSudokuBoard) : Map<BoardPosition, Set<Integer>>
+        # getEmptyPositionsInGroup(group : ConstraintGroup, candidates : Map) : List<BoardPosition>
+        # collectGroupRelatedPositions(group : ConstraintGroup, excluded : Collection) : Set<BoardPosition>
+    }
+
+    class NakedSingleStrategy {
+        + NakedSingleStrategy()
+        + findHint(board : AbstractSudokuBoard, candidates : Map) : Optional<HintStep>
+    }
+
+    class HiddenSingleStrategy {
+        + HiddenSingleStrategy()
+        + findHint(board : AbstractSudokuBoard, candidates : Map) : Optional<HintStep>
+    }
+
+    class NakedPairStrategy {
+        + NakedPairStrategy()
+        + findHint(board : AbstractSudokuBoard, candidates : Map) : Optional<HintStep>
+    }
+
+    class PointingPairStrategy {
+        + PointingPairStrategy()
+        + findHint(board : AbstractSudokuBoard, candidates : Map) : Optional<HintStep>
+    }
+
+    class SolverFallbackStrategy {
+        - solver : SudokuSolver
+        + SolverFallbackStrategy(solver : SudokuSolver)
+        + findHint(board : AbstractSudokuBoard, candidates : Map) : Optional<HintStep>
+    }
+
+    class HintEngine {
+        - strategies : List<HintStrategy>
+        + HintEngine()
+        + HintEngine(strategies : List<HintStrategy>)
+        + getStrategies() : List<HintStrategy>
+        + findHint(board : AbstractSudokuBoard) : Optional<HintStep>
+        + findPlacementHint(board : AbstractSudokuBoard) : Optional<HintStep>
+        + traceSolutionHints(board : AbstractSudokuBoard, maxSteps : int) : List<HintStep>
+    }
+
+    class GeneratedPuzzle <<final>> {
+        - puzzleBoard : AbstractSudokuBoard
+        - solutionBoard : AbstractSudokuBoard
+        - variantType : VariantType
+        - difficulty : Difficulty
+        - clueCount : int
+        - maxStrategyRankUsed : int
+        + getPuzzleBoard() : AbstractSudokuBoard
+        + getSolutionBoard() : AbstractSudokuBoard
+    }
+
+    class PuzzleGenerator {
+        - solver : BacktrackingSolver
+        - hintEngine : HintEngine
+        - random : Random
+        + PuzzleGenerator()
+        + PuzzleGenerator(solver : BacktrackingSolver, random : Random)
+        + generate(variant : VariantType, difficulty : Difficulty) : GeneratedPuzzle
+    }
+}
+
+SudokuSolver <|.. BacktrackingSolver
+HintStrategy <|.. AbstractHintStrategy
+AbstractHintStrategy <|-- NakedSingleStrategy
+AbstractHintStrategy <|-- HiddenSingleStrategy
+AbstractHintStrategy <|-- NakedPairStrategy
+AbstractHintStrategy <|-- PointingPairStrategy
+AbstractHintStrategy <|-- SolverFallbackStrategy
+SolverFallbackStrategy --> SudokuSolver
+HintEngine o-- "*" HintStrategy
+HintStrategy ..> HintStep
+HintStep --> HintActionType
+PuzzleGenerator --> BacktrackingSolver
+PuzzleGenerator --> HintEngine
+PuzzleGenerator ..> GeneratedPuzzle : creates
+
+@enduml
