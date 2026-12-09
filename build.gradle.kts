@@ -107,3 +107,11 @@ tasks.javadoc {
     javadocOptions.addBooleanOption("html5", true)
     javadocOptions.addStringOption("Xdoclint:all", "-quiet")
 }
+
+// Opens the normal and CP Figma layouts.
+tasks.register<JavaExec>("runUiPreview") {
+    group = "application"
+    description = "Opens the normal and CP Sudoku UI preview"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("application.UiPreview")
+}
