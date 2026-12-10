@@ -1,5 +1,6 @@
 /*
- * Cross-platform Java Sound (javax.sound.sampled) manager playing bundled PCM WAV cues with mute/volume control.
+ * Cross-platform sound manager playing bundled PCM WAV cues via PipeWire/PulseAudio (Linux)
+ * or javax.sound.sampled.Clip (Windows/macOS/fallback), with mute and volume control.
  */
 package gui.audio;
 
@@ -7,7 +8,11 @@ import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
@@ -16,23 +21,31 @@ import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
+import javax.sound.sampled.DataLine;
 import javax.sound.sampled.FloatControl;
 import javax.sound.sampled.LineEvent;
 import javax.sound.sampled.LineUnavailableException;
+import javax.sound.sampled.Mixer;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
 /**
  * Loads and plays bundled PCM WAV {@link SoundEffect} clips from the application classpath via
- * {@link ClassLoader#getResource(String)} using {@code javax.sound.sampled.Clip}, avoiding
- * native GStreamer/JavaFX media failures on Linux while degrading safely in headless environments.
+ * {@link ClassLoader#getResource(String)}. On Linux systems running PipeWire/PulseAudio where
+ * OpenJDK's ALSA bridge skips the busy default analog device and falls back to HDMI, playback
+ * automatically routes through {@code paplay} so audio reaches the active speakers or headphones;
+ * on Windows and macOS it plays natively via {@code javax.sound.sampled.Clip}.
  */
 public class SoundManager {
 
     private static final double DEFAULT_VOLUME = 0.85;
     private static final double MIN_AUDIBLE_VOLUME = 0.0001;
+    private static final int PAPLAY_MAX_VOLUME = 65536;
+    private static final Path PAPLAY_BINARY = Path.of("/usr/bin/paplay");
 
     private final Map<SoundEffect, DecodedSound> soundCache = new EnumMap<>(SoundEffect.class);
-    private final ExecutorService playbackExecutor = Executors.newSingleThreadExecutor(runnable -> {
+    private final Map<SoundEffect, Path> tempWavCache = new EnumMap<>(SoundEffect.class);
+    private final boolean useLinuxPulsePlayer;
+    private final ExecutorService playbackExecutor = Executors.newCachedThreadPool(runnable -> {
         Thread thread = new Thread(runnable, "sudoku-sound-player");
         thread.setDaemon(true);
         return thread;
@@ -45,10 +58,11 @@ public class SoundManager {
      */
     public SoundManager() {
         this.muted = false;
+        this.useLinuxPulsePlayer = detectLinuxPulsePlayer();
     }
 
     /**
-     * Plays {@code effect} asynchronously if audio is unmuted and an audio mixer is available.
+     * Plays {@code effect} asynchronously if audio is unmuted and an audio backend is available.
      *
      * @param effect sound cue to play
      */
@@ -58,7 +72,11 @@ public class SoundManager {
         if (muted || (activeVolume <= 0.0)) {
             return;
         }
-        playbackExecutor.execute(() -> playBlocking(effect, activeVolume));
+        playbackExecutor.execute(() -> {
+            if (!useLinuxPulsePlayer || !playWithPaplay(effect, activeVolume)) {
+                playWithJavaSound(effect, activeVolume);
+            }
+        });
     }
 
     /**
@@ -119,13 +137,61 @@ public class SoundManager {
         return loader == null ? null : loader.getResource(effect.getResourcePath());
     }
 
-    private void playBlocking(SoundEffect effect, double activeVolume) {
+    private static boolean detectLinuxPulsePlayer() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        return os.contains("linux") && Files.isExecutable(PAPLAY_BINARY);
+    }
+
+    private boolean playWithPaplay(SoundEffect effect, double activeVolume) {
+        Path wavFile = resolveOrExtractTempWav(effect);
+        if (wavFile == null) {
+            return false;
+        }
+        int paVolume = Math.max(0, Math.min(PAPLAY_MAX_VOLUME,
+            (int) Math.round(activeVolume * PAPLAY_MAX_VOLUME)));
+        try {
+            Process process = new ProcessBuilder(
+                PAPLAY_BINARY.toString(),
+                "--volume=" + paVolume,
+                wavFile.toString()
+            ).redirectErrorStream(true).start();
+            return process.waitFor() == 0;
+        } catch (IOException | InterruptedException ex) {
+            if (ex instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            return false;
+        }
+    }
+
+    private synchronized Path resolveOrExtractTempWav(SoundEffect effect) {
+        if (tempWavCache.containsKey(effect)) {
+            return tempWavCache.get(effect);
+        }
+        URL url = resolveResource(effect);
+        if (url == null) {
+            tempWavCache.put(effect, null);
+            return null;
+        }
+        try (InputStream stream = url.openStream()) {
+            Path tempFile = Files.createTempFile("sudoku-sfx-" + effect.name().toLowerCase(Locale.ROOT) + "-", ".wav");
+            tempFile.toFile().deleteOnExit();
+            Files.copy(stream, tempFile, StandardCopyOption.REPLACE_EXISTING);
+            tempWavCache.put(effect, tempFile);
+            return tempFile;
+        } catch (IOException ignored) {
+            tempWavCache.put(effect, null);
+            return null;
+        }
+    }
+
+    private void playWithJavaSound(SoundEffect effect, double activeVolume) {
         DecodedSound sound = loadDecodedSound(effect);
         if (sound == null) {
             return;
         }
         try {
-            Clip clip = AudioSystem.getClip();
+            Clip clip = openPreferredClip(sound.format());
             clip.addLineListener(event -> {
                 if (event.getType() == LineEvent.Type.STOP) {
                     clip.close();
@@ -139,6 +205,21 @@ public class SoundManager {
         }
     }
 
+    private Clip openPreferredClip(AudioFormat format) throws LineUnavailableException {
+        DataLine.Info info = new DataLine.Info(Clip.class, format);
+        Mixer.Info[] mixers = AudioSystem.getMixerInfo();
+        for (Mixer.Info mixerInfo : mixers) {
+            String desc = (mixerInfo.getName() + " " + mixerInfo.getDescription()).toLowerCase(Locale.ROOT);
+            if (!desc.contains("hdmi") && !desc.contains("dmic")) {
+                Mixer mixer = AudioSystem.getMixer(mixerInfo);
+                if (mixer.isLineSupported(info)) {
+                    return (Clip) mixer.getLine(info);
+                }
+            }
+        }
+        return AudioSystem.getClip();
+    }
+
     private void applyGain(Clip clip, double linearVolume) {
         if (!clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
             return;
@@ -149,7 +230,7 @@ public class SoundManager {
         gain.setValue(clamped);
     }
 
-    private DecodedSound loadDecodedSound(SoundEffect effect) {
+    private synchronized DecodedSound loadDecodedSound(SoundEffect effect) {
         if (soundCache.containsKey(effect)) {
             return soundCache.get(effect);
         }
