@@ -50,5 +50,7 @@ class SoundManagerTest {
         assertEquals(1.0, manager.getVolume());
         manager.setVolume(-0.5);
         assertEquals(0.0, manager.getVolume());
+        manager.stop(SoundEffect.LOSE_CP);
+        manager.stopAll();
     }
 }

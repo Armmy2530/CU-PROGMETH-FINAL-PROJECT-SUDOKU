@@ -11,6 +11,7 @@ import gui.controller.KeyboardShortcutHandler;
 import gui.controller.KeyboardShortcutHandler.ShortcutAction;
 import gui.theme.ThemeAppearanceState;
 import gui.theme.ThemePreferencesStore;
+import gui.theme.UiTheme;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -111,6 +112,7 @@ public class AppShell extends StackPane implements GameStateListener {
             }
         });
 
+        setMinSize(0.0, 0.0);
         getChildren().setAll(homeView);
     }
 
@@ -195,6 +197,7 @@ public class AppShell extends StackPane implements GameStateListener {
      * @param difficulty  puzzle difficulty
      */
     public void startPuzzleImmediate(AbstractSudokuBoard puzzleBoard, Difficulty difficulty) {
+        soundManager.stop(SoundEffect.LOSE_CP);
         this.activeVariant = puzzleBoard.getVariantType();
         this.activeDifficulty = difficulty;
         homeView.setThemePopupOpen(false);
@@ -232,6 +235,7 @@ public class AppShell extends StackPane implements GameStateListener {
         if (generatingPuzzle) {
             return;
         }
+        soundManager.stop(SoundEffect.LOSE_CP);
         this.generatingPuzzle = true;
         this.activeVariant = variant;
         this.activeDifficulty = difficulty;
@@ -309,6 +313,7 @@ public class AppShell extends StackPane implements GameStateListener {
      * Pauses any active game and navigates back to {@link HomeView}.
      */
     public void showHome() {
+        soundManager.stop(SoundEffect.LOSE_CP);
         if (session.getStatus() == GameStatus.PLAYING) {
             session.pause();
         }
@@ -345,6 +350,7 @@ public class AppShell extends StackPane implements GameStateListener {
      * Releases background timer resources and saves any active game on exit.
      */
     public void shutdown() {
+        soundManager.stopAll();
         if (session.getStatus() == GameStatus.PLAYING) {
             session.pause();
         }
@@ -597,6 +603,7 @@ public class AppShell extends StackPane implements GameStateListener {
     }
 
     private void restartPuzzle(SudokuPlayView view) {
+        soundManager.stop(SoundEffect.LOSE_CP);
         session.restartCurrentPuzzle();
         completionTracker.reset(session.getBoard());
         view.getBoardPane().setBoard(session.getBoard());
@@ -618,7 +625,9 @@ public class AppShell extends StackPane implements GameStateListener {
             soundManager.play(SoundEffect.WIN);
             view.syncOverlayForSession(session);
         } else if (status == GameStatus.LOST) {
-            soundManager.play(SoundEffect.LOSE);
+            soundManager.play(appearanceState.getUiTheme() == UiTheme.CP
+                ? SoundEffect.LOSE_CP
+                : SoundEffect.LOSE);
             view.syncOverlayForSession(session);
         } else if (!completed.isEmpty()) {
             soundManager.play(SoundEffect.UNIT_COMPLETE);

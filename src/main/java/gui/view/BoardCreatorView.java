@@ -15,7 +15,6 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.Group;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
@@ -24,6 +23,8 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.transform.Scale;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import logic.board.BoardPosition;
@@ -47,9 +48,14 @@ public class BoardCreatorView extends StackPane {
 
     private static final double DESIGN_WIDTH = 1440.0;
     private static final double DESIGN_HEIGHT = 1024.0;
+    private static final double HEADER_HEIGHT = 114.0;
+    private static final double HEADER_DIVIDER_THICKNESS = 3.0;
 
+    private final Pane headerDividerLayer = new Pane();
+    private final Region headerDivider = new Region();
     private final Pane canvas = new Pane();
-    private final Group scaled;
+    private final Scale canvasScale = new Scale(1.0, 1.0, 0.0, 0.0);
+    private final Rectangle rootClip = new Rectangle();
     private final GameSession session;
     private final FileGameStorage storage;
     private final BoardGridPane boardPane;
@@ -93,9 +99,17 @@ public class BoardCreatorView extends StackPane {
         this.storage = Objects.requireNonNull(storage, "storage must not be null");
         this.appearanceState = Objects.requireNonNull(initialState, "initialState must not be null");
 
+        setMinSize(0.0, 0.0);
+        setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        rootClip.widthProperty().bind(widthProperty());
+        rootClip.heightProperty().bind(heightProperty());
+        setClip(rootClip);
+
         canvas.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
         canvas.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
         canvas.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        canvas.setManaged(false);
+        canvas.getTransforms().add(canvasScale);
 
         this.session.enterBoardCreator(activeVariant);
         ThemePalette palette = appearanceState.getPalette();
@@ -105,9 +119,15 @@ public class BoardCreatorView extends StackPane {
         buildHeader();
         buildControls();
 
+        headerDividerLayer.setMouseTransparent(true);
+        headerDividerLayer.setMinSize(0.0, 0.0);
+        headerDividerLayer.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        headerDivider.setManaged(false);
+        headerDividerLayer.getChildren().add(headerDivider);
+
         canvas.getChildren().addAll(header, boardPane, controlPanel);
-        scaled = new Group(canvas);
-        getChildren().add(scaled);
+        setAlignment(Pos.CENTER);
+        getChildren().addAll(headerDividerLayer, canvas);
         widthProperty().addListener((obs, oldVal, newVal) -> fit());
         heightProperty().addListener((obs, oldVal, newVal) -> fit());
 
@@ -208,18 +228,17 @@ public class BoardCreatorView extends StackPane {
         String bg = palette.getColor(ThemeColorRole.BACKGROUND);
         String surface = palette.getColor(ThemeColorRole.SURFACE);
         String primary = palette.getColor(ThemeColorRole.TEXT_PRIMARY);
-        String border = palette.getColor(ThemeColorRole.GRID_LINE);
+        String border = UiStyles.outerBorderColor(palette);
         String accent = palette.getColor(ThemeColorRole.ACCENT);
 
-        canvas.setStyle("-fx-background-color: " + bg + ";");
         setStyle("-fx-background-color: " + bg + ";");
+        headerDivider.setStyle("-fx-background-color: " + UiStyles.outerDividerColor(palette) + ";");
 
         boardPane.onThemeChanged(palette);
         numberPad.onThemeChanged(palette);
         numberPad.setUiTheme(state.getUiTheme());
 
-        header.setStyle("-fx-border-color: " + palette.getColor(ThemeColorRole.BOX_BORDER)
-            + "; -fx-border-width: 0 0 3 0;");
+        header.setStyle("-fx-background-color: transparent;");
         titleLabel.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 48px;"
             + " -fx-font-weight: 600; -fx-text-fill: " + primary + ";");
 
@@ -395,7 +414,7 @@ public class BoardCreatorView extends StackPane {
     private void styleChip(Button button, boolean active, ThemePalette palette) {
         String fill = active
             ? palette.getColor(ThemeColorRole.ACCENT)
-            : palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT);
+            : UiStyles.outerControlFill(palette);
         String text = active ? "#FFFFFF" : palette.getColor(ThemeColorRole.TEXT_PRIMARY);
         button.setStyle("-fx-background-color: " + fill + "; -fx-text-fill: " + text
             + "; -fx-font-family: 'Manrope'; -fx-font-size: 15px; -fx-font-weight: 700;"
@@ -408,10 +427,23 @@ public class BoardCreatorView extends StackPane {
     }
 
     private void fit() {
-        double factor = Math.min(getWidth() / DESIGN_WIDTH, getHeight() / DESIGN_HEIGHT);
-        if (factor > 0) {
-            scaled.setScaleX(factor);
-            scaled.setScaleY(factor);
+        double w = getWidth();
+        double h = getHeight();
+        if ((w <= 0.0) || (h <= 0.0)) {
+            return;
+        }
+        double factor = Math.min(w / DESIGN_WIDTH, h / DESIGN_HEIGHT);
+        if (factor > 0.0) {
+            canvasScale.setX(factor);
+            canvasScale.setY(factor);
+
+            double offsetX = (w - (DESIGN_WIDTH * factor)) * 0.5;
+            double offsetY = (h - (DESIGN_HEIGHT * factor)) * 0.5;
+            canvas.resizeRelocate(offsetX, offsetY, DESIGN_WIDTH, DESIGN_HEIGHT);
+
+            double lineThickness = Math.max(2.0, HEADER_DIVIDER_THICKNESS * factor);
+            double lineY = offsetY + (HEADER_HEIGHT * factor) - lineThickness;
+            headerDivider.resizeRelocate(0.0, lineY, w, lineThickness);
         }
     }
 }

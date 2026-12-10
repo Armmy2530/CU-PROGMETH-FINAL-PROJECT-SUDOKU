@@ -21,8 +21,10 @@ public enum SoundEffect {
     UNIT_COMPLETE("audio/unit_complete.wav"),
     /** Celebratory fanfare when solving the entire puzzle. */
     WIN("audio/win.wav"),
-    /** Gentle descending motif when reaching maximum mistakes. */
-    LOSE("audio/lose.wav");
+    /** Gentle descending motif when reaching maximum mistakes in Normal themes. */
+    LOSE("audio/lose.wav"),
+    /** Encouraging Thai voice clip played when losing in the CP Chula theme. */
+    LOSE_CP("audio/lose_cp.wav");
 
     private final String resourcePath;
 

@@ -4,6 +4,7 @@
 package gui.component;
 
 import gui.theme.ThemeAppearanceState;
+import gui.theme.ThemeModeOption;
 import gui.theme.UiStyles;
 import gui.theme.UiTheme;
 import java.util.ArrayList;
@@ -34,6 +35,7 @@ import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
 import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.shape.StrokeLineJoin;
+import javafx.scene.transform.Scale;
 import javafx.util.Duration;
 import logic.board.Difficulty;
 import logic.board.VariantType;
@@ -63,6 +65,9 @@ public class GameOverlayPane extends StackPane {
     private static final double DESIGN_HEIGHT = 1024.0;
 
     private final Region backdrop = new Region();
+    private final StackPane stageCanvas = new StackPane();
+    private final Scale stageScale = new Scale(1.0, 1.0, 0.0, 0.0);
+    private final Rectangle rootClip = new Rectangle();
     private final Pane decorationLayer = new Pane();
     private final Pane foregroundLayer = new Pane();
     private final VBox card = new VBox(22);
@@ -92,25 +97,51 @@ public class GameOverlayPane extends StackPane {
     private Runnable onHome;
 
     /**
-     * Creates a hidden game overlay covering the 1440x1024 play canvas.
+     * Creates a hidden full-bleed game overlay whose backdrop covers any window size
+     * while its centered card and motion decorations scale proportionally to 1440x1024.
      */
     public GameOverlayPane() {
         UiStyles.loadFonts();
-        setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        setMinSize(0, 0);
+        setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         setAlignment(Pos.CENTER);
+        rootClip.widthProperty().bind(widthProperty());
+        rootClip.heightProperty().bind(heightProperty());
+        setClip(rootClip);
 
-        backdrop.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        backdrop.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+
+        stageCanvas.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        stageCanvas.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        stageCanvas.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        stageCanvas.setAlignment(Pos.CENTER);
+        stageCanvas.setManaged(false);
+        stageCanvas.getTransforms().add(stageScale);
+
         decorationLayer.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        decorationLayer.setClip(new Rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT));
         decorationLayer.setMouseTransparent(true);
         foregroundLayer.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
         foregroundLayer.setMouseTransparent(true);
 
         buildCard();
-        getChildren().addAll(backdrop, decorationLayer, card, foregroundLayer);
+        stageCanvas.getChildren().addAll(decorationLayer, card, foregroundLayer);
+        getChildren().addAll(backdrop, stageCanvas);
+        widthProperty().addListener((obs, oldVal, newVal) -> fitStage());
+        heightProperty().addListener((obs, oldVal, newVal) -> fitStage());
         hideOverlay();
+    }
+
+    private void fitStage() {
+        double w = getWidth();
+        double h = getHeight();
+        double factor = Math.min(w / DESIGN_WIDTH, h / DESIGN_HEIGHT);
+        if (factor > 0.0) {
+            stageScale.setX(factor);
+            stageScale.setY(factor);
+            double offsetX = (w - (DESIGN_WIDTH * factor)) * 0.5;
+            double offsetY = (h - (DESIGN_HEIGHT * factor)) * 0.5;
+            stageCanvas.resizeRelocate(offsetX, offsetY, DESIGN_WIDTH, DESIGN_HEIGHT);
+        }
     }
 
     /**
@@ -170,7 +201,7 @@ public class GameOverlayPane extends StackPane {
         timeValue.setText(GameTimer.formatDuration(Math.max(0L, elapsedSeconds)));
         String diffText = difficulty == null ? "Easy" : difficulty.getDisplayName();
         if (variant == VariantType.DIAGONAL) {
-            modeValue.setText(diffText + " \u00B7 Diagonal");
+            modeValue.setText(diffText + "(Diagonal)");
         } else {
             modeValue.setText(diffText);
         }
@@ -229,9 +260,10 @@ public class GameOverlayPane extends StackPane {
         titleRow.getChildren().add(titleLabel);
 
         statsCard.setAlignment(Pos.CENTER);
-        statsCard.setPadding(new Insets(20, 28, 20, 28));
+        statsCard.setPadding(new Insets(20, 20, 20, 20));
         statsCard.setMaxWidth(366);
         statsCard.setPrefWidth(366);
+        modeValue.setMinWidth(Region.USE_PREF_SIZE);
         divider.setPrefHeight(1.5);
         divider.setMaxWidth(260);
         statsCard.getChildren().addAll(timeCaption, timeValue, divider, modeCaption, modeValue);
@@ -388,11 +420,13 @@ public class GameOverlayPane extends StackPane {
             backdrop.setStyle("-fx-background-color: rgba(245,240,231,0.72);");
         }
 
-        String cardBg = dark ? palette.getColor(ThemeColorRole.SURFACE) : "#D8C8AB";
-        String innerBg = dark ? palette.getColor(ThemeColorRole.BACKGROUND) : "#EBE0CC";
-        String primaryText = dark ? palette.getColor(ThemeColorRole.TEXT_PRIMARY) : "#4A3728";
-        String secondaryText = dark ? palette.getColor(ThemeColorRole.TEXT_SECONDARY) : "#6D5A48";
-        String dividerColor = dark ? palette.getColor(ThemeColorRole.GRID_LINE) : "#C7B79B";
+        boolean custom = appearanceState.getMode() == ThemeModeOption.CUSTOM;
+        boolean usePaletteSurfaces = dark || custom;
+        String cardBg = usePaletteSurfaces ? palette.getColor(ThemeColorRole.SURFACE) : "#D8C8AB";
+        String innerBg = usePaletteSurfaces ? palette.getColor(ThemeColorRole.BACKGROUND) : "#EBE0CC";
+        String primaryText = usePaletteSurfaces ? palette.getColor(ThemeColorRole.TEXT_PRIMARY) : "#4A3728";
+        String secondaryText = usePaletteSurfaces ? palette.getColor(ThemeColorRole.TEXT_SECONDARY) : "#6D5A48";
+        String dividerColor = usePaletteSurfaces ? UiStyles.outerBorderColor(palette) : "#C7B79B";
 
         card.setStyle("-fx-background-color: " + cardBg
             + "; -fx-background-radius: 26; -fx-border-color: " + dividerColor
@@ -415,7 +449,9 @@ public class GameOverlayPane extends StackPane {
 
         timeValue.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 52px;"
             + " -fx-font-weight: 700; -fx-text-fill: " + primaryText + ";");
-        modeValue.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 46px;"
+        boolean diagonalMode = (modeValue.getText() != null) && modeValue.getText().contains("(Diagonal)");
+        modeValue.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: "
+            + (diagonalMode ? "38px" : "46px") + ";"
             + " -fx-font-weight: 600; -fx-text-fill: " + primaryText + ";");
 
         String cacao = "#4A3728";
@@ -423,9 +459,9 @@ public class GameOverlayPane extends StackPane {
         String terracotta = "#AD7150";
         String accent = palette.getColor(ThemeColorRole.ACCENT);
 
-        stylePill(resumeButton, dark ? accent : cacao);
+        stylePill(resumeButton, usePaletteSurfaces ? accent : cacao);
         stylePill(restartButton, terracotta);
-        stylePill(newGameButton, dark ? accent : cacao);
+        stylePill(newGameButton, usePaletteSurfaces ? accent : cacao);
         stylePill(retryButton, terracotta);
         stylePill(homeButton, olive);
     }

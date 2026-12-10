@@ -177,10 +177,10 @@ public class NumberPadPane extends GridPane implements ThemeListener {
     private void applyStyles() {
         setHgap(theme == UiTheme.CP ? 19.218 : 23.6);
         setVgap(theme == UiTheme.CP ? 14.127 : 23.6);
-        String normalCircleBg = palette.getColor(ThemeColorRole.CELL_SELECTED);
+        String normalCircleBg = UiStyles.outerNumberPadFill(palette);
         String badgeBg = palette.getColor(ThemeColorRole.SURFACE);
         String badgeText = palette.getColor(ThemeColorRole.TEXT_SECONDARY);
-        String badgeBorder = palette.getColor(ThemeColorRole.GRID_LINE);
+        String badgeBorder = UiStyles.outerBorderColor(palette);
 
         for (int index = 0; index < DIGITS; index++) {
             Button button = buttons[index];

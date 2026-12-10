@@ -18,18 +18,18 @@ import gui.theme.UiTheme;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import javafx.animation.PauseTransition;
 import javafx.geometry.Pos;
-import javafx.geometry.Rectangle2D;
 import javafx.scene.CacheHint;
-import javafx.scene.Group;
 import javafx.scene.control.Label;
 import javafx.scene.effect.GaussianBlur;
-import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.transform.Scale;
+import javafx.util.Duration;
 import logic.board.ConstraintGroup;
 import logic.game.GameSession;
 import logic.game.GameStatus;
@@ -45,12 +45,21 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
 
     private static final double DESIGN_WIDTH = 1440.0;
     private static final double DESIGN_HEIGHT = 1024.0;
+    private static final double HEADER_HEIGHT = 114.0;
+    private static final double HEADER_DIVIDER_THICKNESS = 3.0;
     private static final double HALF_RES_BLUR_RADIUS = 8.0;
 
-    private final Pane canvas = new Pane();
+    private final StackPane liveContentStack = new StackPane();
     private final Pane playContentLayer = new Pane();
+    private final Pane themeOverlayLayer = new Pane();
+    private final Pane headerDividerLayer = new Pane();
+    private final Region headerDivider = new Region();
     private final ImageView blurredBackdropView = new ImageView();
-    private final Group scaled;
+    private final Rectangle rootClip = new Rectangle();
+    private final Rectangle blurredBackdropClip = new Rectangle();
+    private final PauseTransition resizeBlurDebounce = new PauseTransition(Duration.millis(120));
+    private final Scale contentScale = new Scale(1.0, 1.0, 0.0, 0.0);
+    private final Scale overlayScale = new Scale(1.0, 1.0, 0.0, 0.0);
     private final ImageView background = UiStyles.image("background-cp", DESIGN_WIDTH, DESIGN_HEIGHT);
     private final ImageView customBackground = new ImageView();
     private final Region veil = new Region();
@@ -92,26 +101,45 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
     public SudokuPlayView(GameSession session, ThemeAppearanceState initialState) {
         this.appearanceState = Objects.requireNonNull(initialState, "initialState must not be null");
         ThemePalette palette = appearanceState.getPalette();
-        canvas.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        canvas.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        canvas.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        setMinSize(0.0, 0.0);
+        setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        rootClip.widthProperty().bind(widthProperty());
+        rootClip.heightProperty().bind(heightProperty());
+        setClip(rootClip);
 
         playContentLayer.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
         playContentLayer.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
         playContentLayer.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        playContentLayer.setClip(new Rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT));
+        playContentLayer.setManaged(false);
+        playContentLayer.getTransforms().add(contentScale);
 
-        blurredBackdropView.setFitWidth(DESIGN_WIDTH);
-        blurredBackdropView.setFitHeight(DESIGN_HEIGHT);
+        themeOverlayLayer.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        themeOverlayLayer.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        themeOverlayLayer.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        themeOverlayLayer.setPickOnBounds(false);
+        themeOverlayLayer.setManaged(false);
+        themeOverlayLayer.getTransforms().add(overlayScale);
+
+        headerDividerLayer.setMouseTransparent(true);
+        headerDividerLayer.setMinSize(0.0, 0.0);
+        headerDividerLayer.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        headerDivider.setManaged(false);
+        headerDividerLayer.getChildren().add(headerDivider);
+
         blurredBackdropView.setPreserveRatio(false);
         blurredBackdropView.setSmooth(true);
         blurredBackdropView.setMouseTransparent(true);
         blurredBackdropView.setEffect(new GaussianBlur(HALF_RES_BLUR_RADIUS));
         blurredBackdropView.setCache(true);
         blurredBackdropView.setCacheHint(CacheHint.SPEED);
-        blurredBackdropView.setClip(new Rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT));
+        blurredBackdropView.setClip(blurredBackdropClip);
         blurredBackdropView.setVisible(false);
         blurredBackdropView.setManaged(false);
+        resizeBlurDebounce.setOnFinished(event -> {
+            if (blurredBackdropView.isVisible()) {
+                captureBlurredBackdrop();
+            }
+        });
 
         board = new BoardGridPane(session.getBoard(), palette);
         presentation = new BoardPresentationPane(board);
@@ -120,24 +148,26 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         toolbar.setHeaderPauseUsed(true);
         toolbar.takeSupplementalControls();
         statusBar = new StatusBarPane(palette);
+        statusBar.setBottomBorderVisible(false);
         hintBanner = new HintBannerPane(palette);
         themePopup = new ThemePopupPane(appearanceState);
 
-        applyCoverImage(background, background.getImage());
-        customBackground.setFitWidth(DESIGN_WIDTH);
-        customBackground.setFitHeight(DESIGN_HEIGHT);
+        background.setManaged(false);
+        background.setMouseTransparent(true);
+        UiStyles.applyCoverViewport(background, background.getImage(), DESIGN_WIDTH, DESIGN_HEIGHT);
+        customBackground.setManaged(false);
         customBackground.setPreserveRatio(false);
         customBackground.setMouseTransparent(true);
         customBackground.setVisible(false);
 
-        veil.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        veil.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         veil.setMouseTransparent(true);
 
         footer.setAlignment(Pos.CENTER_LEFT);
         footer.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 24px; -fx-font-weight: 400;"
             + " -fx-text-fill: #000000;");
 
-        themeBackdrop.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        themeBackdrop.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         themeBackdrop.setStyle("-fx-background-color: rgba(245,240,231,0.40);");
         themeBackdrop.setOnMouseClicked(event -> setThemePopupOpen(false));
         themePopup.setOnCloseRequested(() -> setThemePopupOpen(false));
@@ -151,9 +181,6 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         setThemePopupOpen(false);
 
         playContentLayer.getChildren().addAll(
-            background,
-            customBackground,
-            veil,
             presentation,
             toolbar,
             numberPad,
@@ -162,18 +189,30 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
             hintBanner,
             celebrationOverlay
         );
+        liveContentStack.setAlignment(Pos.CENTER);
+        liveContentStack.setMinSize(0.0, 0.0);
+        liveContentStack.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        liveContentStack.getChildren().addAll(
+            background,
+            customBackground,
+            veil,
+            headerDividerLayer,
+            playContentLayer
+        );
+
+        themeOverlayLayer.getChildren().add(themePopup);
+
         gameOverlay.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlurredBackdrop());
         themePopup.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlurredBackdrop());
 
-        canvas.getChildren().addAll(
-            playContentLayer,
+        setAlignment(Pos.CENTER);
+        getChildren().addAll(
+            liveContentStack,
             blurredBackdropView,
             gameOverlay,
             themeBackdrop,
-            themePopup
+            themeOverlayLayer
         );
-        scaled = new Group(canvas);
-        getChildren().add(scaled);
         widthProperty().addListener((obs, oldVal, newVal) -> fit());
         heightProperty().addListener((obs, oldVal, newVal) -> fit());
 
@@ -392,7 +431,11 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
 
         background.setVisible(cp);
         if (hasCustomBg) {
-            applyCoverImage(customBackground, state.getCustomBackgroundImage());
+            UiStyles.applyCoverViewport(
+                customBackground,
+                state.getCustomBackgroundImage(),
+                viewportWidth(),
+                viewportHeight());
             customBackground.setVisible(true);
             veil.setStyle(state.isDarkSurface()
                 ? "-fx-background-color: rgba(28,22,18,0.68);"
@@ -406,8 +449,12 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
             veil.setVisible(cp);
         }
 
+        themeBackdrop.setStyle(state.isDarkSurface()
+            ? "-fx-background-color: rgba(16,12,9,0.45);"
+            : "-fx-background-color: rgba(245,240,231,0.40);");
+
         footer.setVisible(cp);
-        place(statusBar, 0, 0, DESIGN_WIDTH, 114);
+        place(statusBar, 0, 0, DESIGN_WIDTH, HEADER_HEIGHT);
         place(presentation, cp ? 105 : 106, cp ? 124 : 220, cp ? 680 : 675, cp ? 776 : 675);
         place(toolbar, 938.5, cp ? 228.0 : 246.0, 365, 236);
         place(numberPad, cp ? 912.0 : 926.0, cp ? 458.0 : 505.0,
@@ -417,7 +464,6 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         hintBanner.setMaxWidth(520);
         place(hintBanner, 861, 118, 520, 102);
         place(celebrationOverlay, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
-        place(gameOverlay, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
         gameOverlay.applyAppearance(state);
         themePopup.syncFromState(state);
         if (blurredBackdropView.isVisible()) {
@@ -430,11 +476,12 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         if (modalOpen) {
             captureBlurredBackdrop();
             blurredBackdropView.setVisible(true);
-            playContentLayer.setVisible(false);
+            liveContentStack.setVisible(false);
         } else {
+            resizeBlurDebounce.stop();
             blurredBackdropView.setVisible(false);
             blurredBackdropView.setImage(null);
-            playContentLayer.setVisible(true);
+            liveContentStack.setVisible(true);
         }
     }
 
@@ -442,13 +489,19 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         if (getScene() == null) {
             return;
         }
-        boolean wasVisible = playContentLayer.isVisible();
-        playContentLayer.setVisible(true);
-        playContentLayer.applyCss();
-        playContentLayer.layout();
-        blurredBackdropView.setImage(
-            UiStyles.captureHalfResSnapshot(playContentLayer, DESIGN_WIDTH, DESIGN_HEIGHT));
-        playContentLayer.setVisible(wasVisible);
+        double w = viewportWidth();
+        double h = viewportHeight();
+        boolean wasVisible = liveContentStack.isVisible();
+        liveContentStack.setVisible(true);
+        liveContentStack.applyCss();
+        liveContentStack.layout();
+        blurredBackdropView.setImage(UiStyles.captureHalfResSnapshot(liveContentStack, w, h));
+        blurredBackdropView.relocate(0.0, 0.0);
+        blurredBackdropView.setFitWidth(w);
+        blurredBackdropView.setFitHeight(h);
+        blurredBackdropClip.setWidth(w);
+        blurredBackdropClip.setHeight(h);
+        liveContentStack.setVisible(wasVisible);
     }
 
     /**
@@ -464,32 +517,17 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         statusBar.onThemeChanged(palette);
         hintBanner.onThemeChanged(palette);
         String bgHex = palette.getColor(ThemeColorRole.BACKGROUND);
-        playContentLayer.setStyle("-fx-background-color: " + bgHex + ";");
-        canvas.setStyle("-fx-background-color: " + bgHex + ";");
+        liveContentStack.setStyle("-fx-background-color: " + bgHex + ";");
         setStyle("-fx-background-color: " + bgHex + ";");
+        headerDivider.setStyle("-fx-background-color: " + UiStyles.outerDividerColor(palette) + ";");
     }
 
-    private void applyCoverImage(ImageView target, Image source) {
-        if (source == null) {
-            return;
-        }
-        target.setImage(source);
-        double imageWidth = source.getWidth();
-        double imageHeight = source.getHeight();
-        if ((imageWidth > 0) && (imageHeight > 0)) {
-            double coverScale = Math.max(DESIGN_WIDTH / imageWidth, DESIGN_HEIGHT / imageHeight);
-            double cropWidth = DESIGN_WIDTH / coverScale;
-            double cropHeight = DESIGN_HEIGHT / coverScale;
-            target.setViewport(new Rectangle2D(
-                (imageWidth - cropWidth) / 2.0,
-                (imageHeight - cropHeight) / 2.0,
-                cropWidth,
-                cropHeight
-            ));
-        }
-        target.setFitWidth(DESIGN_WIDTH);
-        target.setFitHeight(DESIGN_HEIGHT);
-        target.setPreserveRatio(false);
+    private double viewportWidth() {
+        return getWidth() > 1.0 ? getWidth() : DESIGN_WIDTH;
+    }
+
+    private double viewportHeight() {
+        return getHeight() > 1.0 ? getHeight() : DESIGN_HEIGHT;
     }
 
     private void place(Region node, double x, double y, double width, double height) {
@@ -498,10 +536,41 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
     }
 
     private void fit() {
-        double factor = Math.min(getWidth() / DESIGN_WIDTH, getHeight() / DESIGN_HEIGHT);
-        if (factor > 0) {
-            scaled.setScaleX(factor);
-            scaled.setScaleY(factor);
+        double w = getWidth();
+        double h = getHeight();
+        if ((w <= 0.0) || (h <= 0.0)) {
+            return;
+        }
+        double factor = Math.min(w / DESIGN_WIDTH, h / DESIGN_HEIGHT);
+        if (factor > 0.0) {
+            contentScale.setX(factor);
+            contentScale.setY(factor);
+            overlayScale.setX(factor);
+            overlayScale.setY(factor);
+
+            double offsetX = (w - (DESIGN_WIDTH * factor)) * 0.5;
+            double offsetY = (h - (DESIGN_HEIGHT * factor)) * 0.5;
+            playContentLayer.resizeRelocate(offsetX, offsetY, DESIGN_WIDTH, DESIGN_HEIGHT);
+            themeOverlayLayer.resizeRelocate(offsetX, offsetY, DESIGN_WIDTH, DESIGN_HEIGHT);
+
+            double lineThickness = Math.max(2.0, HEADER_DIVIDER_THICKNESS * factor);
+            double lineY = offsetY + (HEADER_HEIGHT * factor) - lineThickness;
+            headerDivider.resizeRelocate(0.0, lineY, w, lineThickness);
+        }
+        background.relocate(0.0, 0.0);
+        UiStyles.applyCoverViewport(background, background.getImage(), w, h);
+        if (appearanceState.getCustomBackgroundImage() != null) {
+            customBackground.relocate(0.0, 0.0);
+            UiStyles.applyCoverViewport(
+                customBackground, appearanceState.getCustomBackgroundImage(), w, h);
+        }
+        if (blurredBackdropView.isVisible()) {
+            blurredBackdropView.relocate(0.0, 0.0);
+            blurredBackdropView.setFitWidth(w);
+            blurredBackdropView.setFitHeight(h);
+            blurredBackdropClip.setWidth(w);
+            blurredBackdropClip.setHeight(h);
+            resizeBlurDebounce.playFromStart();
         }
     }
 }
