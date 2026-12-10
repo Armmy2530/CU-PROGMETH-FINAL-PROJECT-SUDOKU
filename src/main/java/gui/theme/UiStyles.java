@@ -27,6 +27,9 @@ public final class UiStyles {
     /** Default custom 9x9 board color matching Figma Oat. */
     public static final String DEFAULT_CUSTOM_BOARD_HEX = "#D8C8AB";
 
+    /** Display serif font family used for screen headers and titles. */
+    public static final String HEADER_FONT = "Cormorant Garamond";
+
     private static final double LUMINANCE_DARK_THRESHOLD = 0.42;
     private static boolean fontsLoaded;
 
@@ -34,7 +37,7 @@ public final class UiStyles {
     }
 
     /**
-     * Loads the bundled Manrope and Inter font resources once per JVM session.
+     * Loads the bundled Manrope, Inter, and Cormorant Garamond font resources once per JVM session.
      */
     public static void loadFonts() {
         if (!fontsLoaded) {
@@ -43,7 +46,11 @@ public final class UiStyles {
                 "Manrope-Bold",
                 "Manrope-ExtraBold",
                 "Inter-Regular",
-                "Inter-Bold"
+                "Inter-Bold",
+                "CormorantGaramond-Regular",
+                "CormorantGaramond-SemiBold",
+                "CormorantGaramond-Bold",
+                "CormorantGaramond-Italic"
             };
             for (String name : fontNames) {
                 try (var stream = Objects.requireNonNull(

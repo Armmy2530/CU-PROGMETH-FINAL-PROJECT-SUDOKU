@@ -53,7 +53,6 @@ public class HomeView extends StackPane {
     private final Region modalBackdrop = new Region();
 
     private final Button themeModeButton = new Button();
-    private final Label themeModeCaption = new Label("Theme Mode");
     private final ThemePopupPane themePopup;
 
     private final VBox normalBrandBox = new VBox(8);
@@ -274,15 +273,15 @@ public class HomeView extends StackPane {
 
         String primaryText = palette.getColor(ThemeColorRole.TEXT_PRIMARY);
         String secondaryText = palette.getColor(ThemeColorRole.TEXT_SECONDARY);
-        normalCpLabel.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 164px;"
-            + " -fx-text-fill: " + primaryText + ";");
-        normalSudokuLabel.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 98px;"
-            + " -fx-text-fill: " + primaryText + ";");
+        normalCpLabel.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 178px;"
+            + " -fx-font-weight: 600; -fx-text-fill: " + primaryText + ";");
+        normalSudokuLabel.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 108px;"
+            + " -fx-font-weight: 600; -fx-text-fill: " + primaryText + ";");
         normalSubtitleLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 28px;"
             + " -fx-text-alignment: center; -fx-text-fill: " + secondaryText + ";");
 
-        cpSudokuLabel.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 92px;"
-            + " -fx-text-fill: #49372B;");
+        cpSudokuLabel.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 108px;"
+            + " -fx-font-weight: 600; -fx-text-fill: #49372B;");
         cpSubtitleLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 26px;"
             + " -fx-text-fill: #594A3E;");
 
@@ -299,12 +298,10 @@ public class HomeView extends StackPane {
             + "; -fx-border-radius: 36; -fx-border-width: 1.5;"
             + " -fx-effect: dropshadow(gaussian, rgba(40,28,18,0.16), 24, 0.08, 0, 10);");
 
-        chooseTitle.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 46px; -fx-text-fill: "
-            + (cp ? "#49372B" : primaryText) + ";");
+        chooseTitle.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 52px;"
+            + " -fx-font-weight: 600; -fx-text-fill: " + (cp ? "#49372B" : primaryText) + ";");
 
-        themeModeCaption.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 13px;"
-            + " -fx-font-weight: 700; -fx-text-fill: " + primaryText + ";");
-        themeModeButton.setStyle("-fx-background-color: transparent; -fx-padding: 6;"
+        themeModeButton.setStyle("-fx-background-color: transparent; -fx-padding: 4;"
             + " -fx-cursor: hand;");
 
         styleVariantButtons();
@@ -352,15 +349,12 @@ public class HomeView extends StackPane {
     }
 
     private void configureThemeModeButton() {
-        Node bowlIcon = CpArtwork.createSaladBowlIcon(86);
-        VBox badge = new VBox(-6, bowlIcon, themeModeCaption);
-        badge.setAlignment(Pos.CENTER);
-        badge.setMouseTransparent(true);
-        themeModeButton.setGraphic(badge);
+        Node bowlBadge = CpArtwork.createThemeModeBowlBadge(118, 148);
+        themeModeButton.setGraphic(bowlBadge);
         themeModeButton.setAccessibleText("Open Theme Mode selector");
         themeModeButton.setOnAction(event -> setThemePopupOpen(!themePopup.isVisible()));
         installPressAnimation(themeModeButton);
-        place(themeModeButton, 36, 26, 120, 114);
+        place(themeModeButton, 36, 20, 128, 148);
     }
 
     private void configureNormalBrand() {
@@ -374,10 +368,10 @@ public class HomeView extends StackPane {
     }
 
     private void configureCpBrand() {
-        Node hero = CpArtwork.createCpHeroEmblem(460, 340);
+        Node hero = CpArtwork.createCpHeroEmblem(500, 385);
         cpBrandBox.setAlignment(Pos.CENTER);
         cpBrandBox.getChildren().addAll(hero, cpSudokuLabel, cpSubtitleLabel);
-        place(cpBrandBox, 88, 175, 580, 620);
+        place(cpBrandBox, 88, 160, 580, 640);
     }
 
     private void configurePuzzleCard() {
@@ -491,8 +485,10 @@ public class HomeView extends StackPane {
             Difficulty difficulty = entry.getKey();
             Button button = entry.getValue();
             boolean primary = difficulty != Difficulty.EVIL;
-            String prefix = cp ? cpDifficultyPrefix(difficulty) : "";
-            button.setText(prefix + difficulty.getDisplayName());
+            button.setText(difficulty.getDisplayName());
+            Node monkeyIcon = cp ? CpArtwork.createDifficultyMonkeyIcon(difficulty, 44) : null;
+            button.setGraphic(monkeyIcon);
+            button.setGraphicTextGap(14);
             if (primary) {
                 button.setStyle("-fx-background-color: " + pillFill
                     + "; -fx-text-fill: #FFFFFF; -fx-font-family: 'Manrope'; -fx-font-size: 42px;"
@@ -530,15 +526,6 @@ public class HomeView extends StackPane {
             + "; -fx-text-fill: " + text + "; -fx-border-color: " + border + ";");
         loadingLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 16px; -fx-font-weight: 700;"
             + " -fx-text-fill: " + text + ";");
-    }
-
-    private String cpDifficultyPrefix(Difficulty difficulty) {
-        return switch (difficulty) {
-            case EASY -> "\uD83D\uDC35 ";
-            case MEDIUM -> "\uD83D\uDE48 ";
-            case HARD -> "\uD83E\uDD8D ";
-            case EVIL -> "\uD83D\uDD25 ";
-        };
     }
 
     private void installPressAnimation(Button button) {

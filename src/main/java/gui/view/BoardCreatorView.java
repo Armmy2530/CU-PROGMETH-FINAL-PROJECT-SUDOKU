@@ -220,8 +220,8 @@ public class BoardCreatorView extends StackPane {
 
         header.setStyle("-fx-border-color: " + palette.getColor(ThemeColorRole.BOX_BORDER)
             + "; -fx-border-width: 0 0 3 0;");
-        titleLabel.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 42px; -fx-text-fill: "
-            + primary + ";");
+        titleLabel.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 48px;"
+            + " -fx-font-weight: 600; -fx-text-fill: " + primary + ";");
 
         styleChip(backButton, false, palette);
         styleChip(standardButton, activeVariant == VariantType.STANDARD, palette);

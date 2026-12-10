@@ -370,20 +370,20 @@ public class GameOverlayPane extends StackPane {
             + "; -fx-background-radius: 20;");
         divider.setStyle("-fx-background-color: " + dividerColor + ";");
 
-        titleLabel.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 66px; -fx-text-fill: "
-            + primaryText + ";");
-        subtitleLabel.setStyle("-fx-font-family: 'Georgia'; -fx-font-style: italic;"
-            + " -fx-font-size: 24px; -fx-text-fill: " + secondaryText + ";");
+        titleLabel.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 74px;"
+            + " -fx-font-weight: 600; -fx-text-fill: " + primaryText + ";");
+        subtitleLabel.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-style: italic;"
+            + " -fx-font-size: 28px; -fx-text-fill: " + secondaryText + ";");
 
         String captionStyle = "-fx-font-family: 'Manrope'; -fx-font-size: 20px; -fx-text-fill: "
             + secondaryText + ";";
         timeCaption.setStyle(captionStyle);
         modeCaption.setStyle(captionStyle);
 
-        timeValue.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 56px; -fx-text-fill: "
-            + primaryText + ";");
-        modeValue.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 40px; -fx-text-fill: "
-            + primaryText + ";");
+        timeValue.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 60px;"
+            + " -fx-font-weight: 600; -fx-text-fill: " + primaryText + ";");
+        modeValue.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 44px;"
+            + " -fx-font-weight: 600; -fx-text-fill: " + primaryText + ";");
 
         String cacao = "#4A3728";
         String olive = "#72785D";

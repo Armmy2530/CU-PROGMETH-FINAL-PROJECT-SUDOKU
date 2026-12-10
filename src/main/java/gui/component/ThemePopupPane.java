@@ -331,10 +331,10 @@ public class ThemePopupPane extends HBox {
         themeCard.setStyle(cardStyle);
         customCard.setStyle(cardStyle);
 
-        themeTitle.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 28px; -fx-text-fill: "
-            + textPrimary + ";");
-        customTitle.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 26px; -fx-text-fill: "
-            + textPrimary + ";");
+        themeTitle.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 32px;"
+            + " -fx-font-weight: 600; -fx-text-fill: " + textPrimary + ";");
+        customTitle.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 30px;"
+            + " -fx-font-weight: 600; -fx-text-fill: " + textPrimary + ";");
         closeButton.setStyle("-fx-background-color: transparent; -fx-font-family: 'Manrope';"
             + " -fx-font-size: 26px; -fx-font-weight: 700; -fx-text-fill: " + textPrimary
             + "; -fx-cursor: hand; -fx-padding: 0 4;");

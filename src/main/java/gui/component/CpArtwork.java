@@ -22,6 +22,7 @@ import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.shape.StrokeLineJoin;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import logic.board.Difficulty;
 
 /**
  * Provides Figma-aligned artwork nodes (salad bowl emblem, sun/moon icons, lettuce badges)
@@ -42,6 +43,42 @@ public final class CpArtwork {
         return UiStyles.optionalImage("salad-bowl", size, size)
             .<Node>map(view -> view)
             .orElseGet(() -> buildVectorSaladBowl(size, false));
+    }
+
+    /**
+     * Builds the Home-screen Theme Mode salad bowl button with curved {@code Theme Mode} lettering
+     * when {@code theme-mode-bowl.png} is bundled, falling back to the plain salad bowl vector.
+     *
+     * @param width  target fit width in pixels
+     * @param height target fit height in pixels
+     * @return visual node for the Theme Mode button
+     */
+    public static Node createThemeModeBowlBadge(double width, double height) {
+        return UiStyles.optionalImage("theme-mode-bowl", width, height)
+            .<Node>map(view -> view)
+            .orElseGet(() -> buildVectorSaladBowl(Math.min(width, height), true));
+    }
+
+    /**
+     * Loads the official CP Chula monkey icon for Easy, Medium, or Hard buttons when bundled.
+     *
+     * @param difficulty target puzzle difficulty
+     * @param size       icon width/height in pixels
+     * @return icon node, or {@code null} when no icon exists for {@code difficulty}
+     */
+    public static Node createDifficultyMonkeyIcon(Difficulty difficulty, double size) {
+        String assetName = switch (difficulty) {
+            case EASY -> "monkey-easy";
+            case MEDIUM -> "monkey-medium";
+            case HARD -> "monkey-hard";
+            case EVIL -> null;
+        };
+        if (assetName == null) {
+            return null;
+        }
+        return UiStyles.optionalImage(assetName, size, size)
+            .<Node>map(view -> view)
+            .orElse(null);
     }
 
     /**
@@ -210,7 +247,8 @@ public final class CpArtwork {
 
         // Bold "CP" lettering resting inside the lettuce crown
         Label cpText = new Label("CP");
-        cpText.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: " + Math.round(138 * sx)
+        cpText.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: "
+            + Math.round(138 * sx)
             + "px; -fx-font-weight: bold; -fx-text-fill: #4A3728;"
             + " -fx-effect: dropshadow(gaussian, rgba(255,255,255,0.95), 8, 0.7, 0, 0);");
         cpText.setTranslateY(-24 * sy);

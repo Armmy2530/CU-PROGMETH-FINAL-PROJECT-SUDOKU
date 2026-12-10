@@ -131,8 +131,8 @@ public class HowToPlayOverlay extends StackPane {
             + "; -fx-background-radius: 26; -fx-border-color: " + border
             + "; -fx-border-radius: 26; -fx-border-width: 2;"
             + " -fx-effect: dropshadow(gaussian, rgba(35,24,14,0.28), 32, 0.12, 0, 12);");
-        titleLabel.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 38px; -fx-text-fill: "
-            + primary + ";");
+        titleLabel.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 44px;"
+            + " -fx-font-weight: 600; -fx-text-fill: " + primary + ";");
         rulesHeader.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 20px; -fx-font-weight: 700;"
             + " -fx-text-fill: " + accent + ";");
         rulesBody.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 16px; -fx-text-fill: "

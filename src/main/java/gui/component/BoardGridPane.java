@@ -250,6 +250,7 @@ public class BoardGridPane extends GridPane implements ThemeListener {
                 border.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
                 border.setMouseTransparent(true);
                 border.setFocusTraversable(false);
+                border.setViewOrder(-10.0);
                 border.setBorder(createBoxBorder());
                 boxBorders.add(border);
                 add(border, col, row, BOX_SIZE, BOX_SIZE);

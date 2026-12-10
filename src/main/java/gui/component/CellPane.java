@@ -218,7 +218,7 @@ public class CellPane extends StackPane implements ThemeListener {
         PauseTransition wait = new PauseTransition(delay);
         wait.setOnFinished(event -> {
             isCompletionHighlighted = true;
-            toFront();
+            setViewOrder(-1.0);
             refreshAppearance();
         });
 
@@ -239,6 +239,7 @@ public class CellPane extends StackPane implements ThemeListener {
         PauseTransition hold = new PauseTransition(Duration.millis(520));
         hold.setOnFinished(event -> {
             isCompletionHighlighted = false;
+            setViewOrder(0.0);
             refreshAppearance();
         });
 
