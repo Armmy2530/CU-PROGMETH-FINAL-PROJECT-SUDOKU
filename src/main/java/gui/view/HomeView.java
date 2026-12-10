@@ -454,15 +454,13 @@ public class HomeView extends StackPane {
             variantBar.getChildren().add(button);
         }
 
-        VBox diffStack = new VBox(18);
+        VBox diffStack = new VBox(20);
         diffStack.setAlignment(Pos.CENTER);
-        for (Difficulty difficulty : new Difficulty[] {
-                Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD, Difficulty.EVIL}) {
+        for (Difficulty difficulty : Difficulty.values()) {
             Button button = new Button();
-            boolean primary = difficulty != Difficulty.EVIL;
-            button.setPrefWidth(primary ? 378 : 240);
-            button.setMinHeight(primary ? 88 : 48);
-            button.setPrefHeight(primary ? 88 : 48);
+            button.setPrefWidth(378);
+            button.setMinHeight(88);
+            button.setPrefHeight(88);
             button.setOnAction(event -> {
                 if (onStartGame != null) {
                     onStartGame.accept(selectedVariant, difficulty);
@@ -496,7 +494,7 @@ public class HomeView extends StackPane {
         loadingLabel.setManaged(false);
 
         puzzleCard.getChildren().addAll(chooseTitle, variantBar, diffStack, utilityBar, loadingLabel);
-        place(puzzleCard, 742, 146, 578, 732);
+        place(puzzleCard, 742, 168, 578, 688);
         place(howToPlayOverlay, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
     }
 
@@ -547,26 +545,16 @@ public class HomeView extends StackPane {
         for (Map.Entry<Difficulty, Button> entry : difficultyButtons.entrySet()) {
             Difficulty difficulty = entry.getKey();
             Button button = entry.getValue();
-            boolean primary = difficulty != Difficulty.EVIL;
             button.setText(difficulty.getDisplayName());
             Node monkeyIcon = cp ? CpArtwork.createDifficultyMonkeyIcon(difficulty, 44) : null;
             button.setGraphic(monkeyIcon);
             button.setGraphicTextGap(14);
-            if (primary) {
-                button.setStyle("-fx-background-color: " + pillFill
-                    + "; -fx-text-fill: #FFFFFF; -fx-font-family: 'Manrope'; -fx-font-size: 42px;"
-                    + " -fx-font-weight: 700; -fx-background-radius: 999;"
-                    + " -fx-border-color: " + pillBorder + "; -fx-border-width: 3;"
-                    + " -fx-border-radius: 999; -fx-cursor: hand;"
-                    + " -fx-effect: dropshadow(gaussian, rgba(45,32,20,0.22), 14, 0.1, 0, 5);");
-            } else {
-                String textColor = cp ? "#49372B" : palette.getColor(ThemeColorRole.TEXT_PRIMARY);
-                button.setStyle("-fx-background-color: transparent;"
-                    + " -fx-text-fill: " + textColor + "; -fx-font-family: 'Manrope';"
-                    + " -fx-font-size: 22px; -fx-font-weight: 700; -fx-background-radius: 999;"
-                    + " -fx-border-color: " + pillFill + "; -fx-border-width: 2;"
-                    + " -fx-border-radius: 999; -fx-cursor: hand;");
-            }
+            button.setStyle("-fx-background-color: " + pillFill
+                + "; -fx-text-fill: #FFFFFF; -fx-font-family: 'Manrope'; -fx-font-size: 42px;"
+                + " -fx-font-weight: 700; -fx-background-radius: 999;"
+                + " -fx-border-color: " + pillBorder + "; -fx-border-width: 3;"
+                + " -fx-border-radius: 999; -fx-cursor: hand;"
+                + " -fx-effect: dropshadow(gaussian, rgba(45,32,20,0.22), 14, 0.1, 0, 5);");
         }
     }
 

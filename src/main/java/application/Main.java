@@ -3,9 +3,11 @@
  */
 package application;
 
+import gui.theme.UiStyles;
 import gui.view.AppShell;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.geometry.Dimension2D;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
@@ -18,10 +20,8 @@ import javafx.stage.Stage;
 public class Main extends Application {
 
     private static final String APP_TITLE = "CP Sudoku";
-    private static final double INITIAL_WIDTH = 1152.0;
-    private static final double INITIAL_HEIGHT = 820.0;
-    private static final double MIN_WIDTH = 860.0;
-    private static final double MIN_HEIGHT = 620.0;
+    private static final double MIN_WIDTH = 720.0;
+    private static final double MIN_HEIGHT = 512.0;
 
     private AppShell shell;
 
@@ -33,14 +33,15 @@ public class Main extends Application {
     }
 
     /**
-     * Initializes and displays the primary application window.
+     * Initializes and displays the primary application window fitted cleanly to the 1440x1024 content.
      *
      * @param primaryStage the primary JavaFX stage created by the runtime
      */
     @Override
     public void start(Stage primaryStage) {
         shell = new AppShell();
-        Scene scene = new Scene(shell, INITIAL_WIDTH, INITIAL_HEIGHT);
+        Dimension2D fitted = UiStyles.computeFittedContentSize();
+        Scene scene = new Scene(shell, fitted.getWidth(), fitted.getHeight());
 
         primaryStage.setTitle(APP_TITLE);
         primaryStage.setMinWidth(MIN_WIDTH);
@@ -50,6 +51,8 @@ public class Main extends Application {
             shell.shutdown();
             Platform.exit();
         });
+        primaryStage.sizeToScene();
+        primaryStage.centerOnScreen();
         primaryStage.show();
     }
 

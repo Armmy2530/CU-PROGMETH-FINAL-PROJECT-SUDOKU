@@ -8,6 +8,7 @@ import gui.component.GameOverlayPane;
 import gui.theme.ThemeAppearanceState;
 import gui.theme.ThemeModeOption;
 import gui.theme.ThemePreferencesStore;
+import gui.theme.UiStyles;
 import gui.view.AppShell;
 import gui.view.SudokuPlayView;
 import java.awt.image.BufferedImage;
@@ -19,8 +20,10 @@ import java.util.List;
 import javafx.animation.PauseTransition;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.geometry.Dimension2D;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
@@ -28,8 +31,9 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
-import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.VBox;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import javax.imageio.ImageIO;
@@ -52,8 +56,10 @@ import logic.game.GameStatus;
  */
 public class DemoShowcase extends Application {
 
-    private static final double WINDOW_WIDTH = 1152.0;
-    private static final double WINDOW_HEIGHT = 860.0;
+    private static final double CAPTURE_WIDTH = 1152.0;
+    private static final double CAPTURE_HEIGHT = 819.0;
+    private static final double CHEAT_PANEL_WIDTH = 320.0;
+    private static final double CHEAT_PANEL_HEIGHT = 520.0;
 
     private static final int[][] SAMPLE_STANDARD = {
         {5, 3, 0, 0, 7, 0, 0, 0, 0},
@@ -80,6 +86,7 @@ public class DemoShowcase extends Application {
     };
 
     private AppShell shell;
+    private Stage cheatStage;
 
     /**
      * Creates a new {@code DemoShowcase} JavaFX application instance.
@@ -89,7 +96,8 @@ public class DemoShowcase extends Application {
     }
 
     /**
-     * Starts the interactive showcase window or automated screenshot/animation capture pipeline.
+     * Starts the clean presentation window alongside a separate floating Presenter Cheat Panel,
+     * or runs the automated screenshot/animation capture pipeline when {@code --capture-dir} is set.
      *
      * @param stage primary JavaFX stage
      */
@@ -102,24 +110,33 @@ public class DemoShowcase extends Application {
         String captureDirArg = findCaptureDirArg();
         if (captureDirArg != null) {
             shell.getSoundManager().setMuted(true);
-            Scene scene = new Scene(shell, WINDOW_WIDTH, 820.0);
+            Scene scene = new Scene(shell, CAPTURE_WIDTH, CAPTURE_HEIGHT);
             stage.setTitle("CP Sudoku \u2014 Automated Capture");
             stage.setScene(scene);
+            stage.sizeToScene();
             stage.show();
             runAutomatedCapture(Path.of(captureDirArg));
             return;
         }
 
-        BorderPane root = new BorderPane(shell);
-        root.setTop(buildCheatToolbar());
-        Scene scene = new Scene(root, WINDOW_WIDTH, WINDOW_HEIGHT);
-        stage.setTitle("CP Sudoku \u2014 Demo & Cheat Showcase");
-        stage.setScene(scene);
+        Dimension2D fitted = UiStyles.computeFittedContentSize();
+        Scene mainScene = new Scene(shell, fitted.getWidth(), fitted.getHeight());
+        stage.setTitle("CP Sudoku");
+        stage.setMinWidth(720.0);
+        stage.setMinHeight(512.0);
+        stage.setScene(mainScene);
+        stage.sizeToScene();
+        stage.centerOnScreen();
         stage.setOnCloseRequest(event -> {
+            if (cheatStage != null) {
+                cheatStage.close();
+            }
             shell.shutdown();
             Platform.exit();
         });
         stage.show();
+
+        openPresenterCheatWindow(stage);
     }
 
     /**
@@ -127,6 +144,9 @@ public class DemoShowcase extends Application {
      */
     @Override
     public void stop() {
+        if (cheatStage != null) {
+            cheatStage.close();
+        }
         if (shell != null) {
             shell.shutdown();
         }
@@ -141,55 +161,106 @@ public class DemoShowcase extends Application {
         launch(args);
     }
 
-    private FlowPane buildCheatToolbar() {
-        FlowPane bar = new FlowPane(6, 6);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(8, 12, 8, 12));
-        bar.setStyle("-fx-background-color: #2B231D; -fx-border-color: #4A3728;"
-            + " -fx-border-width: 0 0 2 0;");
+    private void openPresenterCheatWindow(Stage mainStage) {
+        cheatStage = new Stage();
+        cheatStage.setTitle("CP Sudoku \u2014 Presenter Cheat Panel");
+        cheatStage.setScene(new Scene(buildPresenterPanel(), CHEAT_PANEL_WIDTH, CHEAT_PANEL_HEIGHT));
+        cheatStage.setMinWidth(280.0);
+        cheatStage.setMinHeight(420.0);
+        cheatStage.sizeToScene();
 
-        Label badge = new Label("DEMO / CHEAT:");
-        badge.setStyle("-fx-text-fill: #F5D7A1; -fx-font-weight: bold; -fx-font-size: 12px;");
+        Rectangle2D screen = Screen.getPrimary().getVisualBounds();
+        double idealX = mainStage.getX() + mainStage.getWidth() + 14.0;
+        double clampedX = Math.min(idealX, screen.getMaxX() - CHEAT_PANEL_WIDTH - 12.0);
+        double clampedY = Math.max(screen.getMinY() + 16.0, mainStage.getY());
+        cheatStage.setX(Math.max(screen.getMinX() + 12.0, clampedX));
+        cheatStage.setY(clampedY);
+        cheatStage.show();
+    }
 
-        bar.getChildren().addAll(
-            badge,
-            chip("Home", () -> {
-                shell.getHomeView().setHowToPlayOpen(false);
-                shell.showHome();
-            }),
-            chip("Light", () -> switchMode(ThemeModeOption.LIGHT)),
-            chip("Dark", () -> switchMode(ThemeModeOption.DARK)),
-            chip("CP Chula", () -> switchMode(ThemeModeOption.CP_CHULA)),
-            chip("Custom Theme", () -> {
-                shell.applyAppearance(shell.getAppearanceState()
-                    .withCustomColors("#D16D4F", "#F4EFE6", "#E5D7C3"));
-                if (shell.getChildren().contains(shell.getHomeView())) {
-                    shell.getHomeView().setThemePopupOpen(true);
-                }
-            }),
-            chip("Play Standard", this::startSampleStandard),
-            chip("Play Diagonal", this::startSampleDiagonal),
-            chip("Cheat: Row Wave", this::cheatCompleteFirstRow),
-            chip("Cheat: 1 Cell Left", this::cheatFillToOneCellLeft),
-            chip("Show Hint", this::cheatShowHint),
-            chip("Pause Modal", this::cheatPause),
-            chip("Win Modal", this::cheatWinOverlay),
-            chip("Lose Modal", this::cheatLoseOverlay),
-            chip("Board Creator", this::openDemoCreator),
-            chip("How to Play", () -> {
-                shell.showHome();
-                shell.getHomeView().setHowToPlayOpen(true);
-            })
+    private VBox buildPresenterPanel() {
+        VBox panel = new VBox(14);
+        panel.setPadding(new Insets(16, 16, 18, 16));
+        panel.setStyle("-fx-background-color: #241D18;");
+
+        Label header = new Label("PRESENTER CHEAT PANEL");
+        header.setStyle("-fx-text-fill: #F5D7A1; -fx-font-family: 'Manrope';"
+            + " -fx-font-weight: 800; -fx-font-size: 15px;");
+
+        Label subtitle = new Label("Controls the main CP Sudoku window cleanly during live demos.");
+        subtitle.setWrapText(true);
+        subtitle.setStyle("-fx-text-fill: #CBBBA6; -fx-font-family: 'Manrope'; -fx-font-size: 12px;");
+
+        Button muteBtn = chip("Sound: ON", null);
+        muteBtn.setOnAction(event -> {
+            boolean muted = shell.getSoundManager().toggleMuted();
+            if (shell.getPlayView() != null) {
+                shell.getPlayView().getStatusBar().setMuted(muted);
+            }
+            muteBtn.setText(muted ? "Sound: MUTED" : "Sound: ON");
+        });
+
+        panel.getChildren().addAll(
+            header,
+            subtitle,
+            section("THEMES",
+                chip("Light", () -> switchMode(ThemeModeOption.LIGHT)),
+                chip("Dark", () -> switchMode(ThemeModeOption.DARK)),
+                chip("CP Chula", () -> switchMode(ThemeModeOption.CP_CHULA)),
+                chip("Custom Studio", () -> {
+                    shell.applyAppearance(shell.getAppearanceState()
+                        .withCustomColors("#D16D4F", "#F4EFE6", "#E5D7C3"));
+                    if (shell.getChildren().contains(shell.getHomeView())) {
+                        shell.getHomeView().setThemePopupOpen(true);
+                    }
+                })
+            ),
+            section("SCREENS",
+                chip("Home", () -> {
+                    shell.getHomeView().setHowToPlayOpen(false);
+                    shell.showHome();
+                }),
+                chip("Standard 9\u00D79", this::startSampleStandard),
+                chip("Diagonal 9\u00D79", this::startSampleDiagonal),
+                chip("Board Creator", this::openDemoCreator),
+                chip("How to Play", () -> {
+                    shell.showHome();
+                    shell.getHomeView().setHowToPlayOpen(true);
+                })
+            ),
+            section("CHEATS & ANIMATIONS",
+                chip("Row Complete Wave", this::cheatCompleteFirstRow),
+                chip("1 Cell Left (Win Setup)", this::cheatFillToOneCellLeft),
+                chip("Show Hint", this::cheatShowHint),
+                chip("Pause Modal", this::cheatPause),
+                chip("Win (Finish!) Modal", this::cheatWinOverlay),
+                chip("Lose Modal", this::cheatLoseOverlay)
+            ),
+            section("AUDIO", muteBtn)
         );
-        return bar;
+        return panel;
+    }
+
+    private VBox section(String title, Button... buttons) {
+        Label label = new Label(title);
+        label.setStyle("-fx-text-fill: #BFA98D; -fx-font-family: 'Manrope';"
+            + " -fx-font-weight: 700; -fx-font-size: 11px;");
+
+        FlowPane flow = new FlowPane(8, 8);
+        flow.setAlignment(Pos.CENTER_LEFT);
+        flow.getChildren().addAll(buttons);
+
+        return new VBox(6, label, flow);
     }
 
     private Button chip(String text, Runnable action) {
         Button btn = new Button(text);
         btn.setStyle("-fx-background-color: #4A3728; -fx-text-fill: #F5F0E7;"
-            + " -fx-font-size: 12px; -fx-font-weight: bold; -fx-background-radius: 999;"
-            + " -fx-padding: 4 10; -fx-cursor: hand;");
-        btn.setOnAction(event -> action.run());
+            + " -fx-font-family: 'Manrope'; -fx-font-size: 12px; -fx-font-weight: 700;"
+            + " -fx-background-radius: 999; -fx-padding: 6 12; -fx-cursor: hand;");
+        if (action != null) {
+            btn.setOnAction(event -> action.run());
+        }
         return btn;
     }
 

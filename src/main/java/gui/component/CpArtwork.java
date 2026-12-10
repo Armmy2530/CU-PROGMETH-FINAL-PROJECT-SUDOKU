@@ -65,11 +65,7 @@ public final class CpArtwork {
             case EASY -> "monkey-easy";
             case MEDIUM -> "monkey-medium";
             case HARD -> "monkey-hard";
-            case EVIL -> null;
         };
-        if (assetName == null) {
-            return null;
-        }
         return UiStyles.optionalImage(assetName, size, size)
             .<Node>map(view -> view)
             .orElse(null);

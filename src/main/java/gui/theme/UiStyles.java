@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import javafx.geometry.Dimension2D;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.SnapshotParameters;
@@ -18,6 +19,7 @@ import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.transform.Transform;
+import javafx.stage.Screen;
 import logic.theme.ThemeColorRole;
 import logic.theme.ThemePalette;
 import logic.theme.ThemePreset;
@@ -27,6 +29,10 @@ import logic.theme.ThemePreset;
  */
 public final class UiStyles {
 
+    /** Logical design canvas width matching the Figma 1440x1024 frames. */
+    public static final double DESIGN_WIDTH = 1440.0;
+    /** Logical design canvas height matching the Figma 1440x1024 frames. */
+    public static final double DESIGN_HEIGHT = 1024.0;
     /** Default custom accent color matching Figma Terracotta. */
     public static final String DEFAULT_CUSTOM_THEME_HEX = "#AC7759";
     /** Default custom background color matching Figma Warm Cream. */
@@ -141,6 +147,32 @@ public final class UiStyles {
         int width = Math.max(1, (int) Math.round(scaledW));
         int height = Math.max(1, (int) Math.round(scaledH));
         return source.snapshot(params, new WritableImage(width, height));
+    }
+
+    /**
+     * Computes an initial JavaFX {@link javafx.scene.Scene} size matching the exact
+     * {@code 1440x1024} design aspect ratio scaled to fit 100% cleanly inside the primary screen's
+     * visual bounds without letterbox/pillarbox margins or bottom overflow.
+     *
+     * @return fitted scene width and height in CSS pixels
+     */
+    public static Dimension2D computeFittedContentSize() {
+        double scale = 0.80;
+        try {
+            Rectangle2D bounds = Screen.getPrimary().getVisualBounds();
+            if ((bounds != null) && (bounds.getWidth() > 0) && (bounds.getHeight() > 0)) {
+                double maxW = Math.max(640.0, bounds.getWidth() - 48.0);
+                double maxH = Math.max(480.0, bounds.getHeight() - 72.0);
+                scale = Math.min(1.0, Math.min(maxW / DESIGN_WIDTH, maxH / DESIGN_HEIGHT));
+                scale = Math.max(0.55, scale);
+            }
+        } catch (RuntimeException ignored) {
+            // Fall back to default 0.80 scale in headless test runs.
+        }
+        return new Dimension2D(
+            Math.round(DESIGN_WIDTH * scale),
+            Math.round(DESIGN_HEIGHT * scale)
+        );
     }
 
     /**
