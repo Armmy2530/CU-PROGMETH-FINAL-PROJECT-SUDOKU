@@ -8,9 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import javax.sound.sampled.AudioInputStream;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.UnsupportedAudioFileException;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -50,5 +54,18 @@ class SoundManagerTest {
         assertEquals(1.0, manager.getVolume());
         manager.setVolume(-0.5);
         assertEquals(0.0, manager.getVolume());
+    }
+
+    @Test
+    void everySoundEffectDecodesAsValidPcmAudioStream() throws IOException, UnsupportedAudioFileException {
+        for (SoundEffect effect : SoundEffect.values()) {
+            URL url = SoundManager.resolveResource(effect);
+            assertNotNull(url);
+            try (InputStream raw = new BufferedInputStream(url.openStream());
+                    AudioInputStream stream = AudioSystem.getAudioInputStream(raw)) {
+                assertTrue(stream.getFrameLength() > 0, "Empty audio frames for " + effect);
+                assertTrue(stream.getFormat().getSampleRate() > 0, "Invalid sample rate for " + effect);
+            }
+        }
     }
 }
