@@ -22,11 +22,13 @@ import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Group;
 import javafx.scene.control.Label;
+import javafx.scene.effect.GaussianBlur;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Rectangle;
 import logic.board.ConstraintGroup;
 import logic.game.GameSession;
 import logic.game.GameStatus;
@@ -42,8 +44,10 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
 
     private static final double DESIGN_WIDTH = 1440.0;
     private static final double DESIGN_HEIGHT = 1024.0;
+    private static final double MODAL_BLUR_RADIUS = 16.0;
 
     private final Pane canvas = new Pane();
+    private final Pane playContentLayer = new Pane();
     private final Group scaled;
     private final ImageView background = UiStyles.image("background-cp", DESIGN_WIDTH, DESIGN_HEIGHT);
     private final ImageView customBackground = new ImageView();
@@ -90,6 +94,11 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         canvas.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
         canvas.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
 
+        playContentLayer.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        playContentLayer.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        playContentLayer.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        playContentLayer.setClip(new Rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT));
+
         board = new BoardGridPane(session.getBoard(), palette);
         presentation = new BoardPresentationPane(board);
         numberPad = new NumberPadPane(palette);
@@ -127,7 +136,7 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         place(themePopup, 620, 120, 780, 480);
         setThemePopupOpen(false);
 
-        canvas.getChildren().addAll(
+        playContentLayer.getChildren().addAll(
             background,
             customBackground,
             veil,
@@ -137,7 +146,13 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
             statusBar,
             footer,
             hintBanner,
-            celebrationOverlay,
+            celebrationOverlay
+        );
+        gameOverlay.visibleProperty().addListener((obs, wasVisible, isVisible) ->
+            playContentLayer.setEffect(isVisible ? new GaussianBlur(MODAL_BLUR_RADIUS) : null));
+
+        canvas.getChildren().addAll(
+            playContentLayer,
             gameOverlay,
             themeBackdrop,
             themePopup
@@ -403,6 +418,7 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         statusBar.onThemeChanged(palette);
         hintBanner.onThemeChanged(palette);
         String bgHex = palette.getColor(ThemeColorRole.BACKGROUND);
+        playContentLayer.setStyle("-fx-background-color: " + bgHex + ";");
         canvas.setStyle("-fx-background-color: " + bgHex + ";");
         setStyle("-fx-background-color: " + bgHex + ";");
     }
