@@ -56,4 +56,24 @@ class ThemeAppearanceStateTest {
         assertEquals("#F5F0E7", palette.getColor(ThemeColorRole.TEXT_PRIMARY));
         assertEquals("#F5F0E7", palette.getColor(ThemeColorRole.FIXED_NUMBER));
     }
+
+    @Test
+    void customOuterControlsFollowOuterThemeNotBoardColor() {
+        ThemePalette lightBoardOnDarkOuter = UiStyles.customPalette("#3E6B89", "#1A2230", "#F5F0E7");
+        ThemePalette darkBoardOnDarkOuter = UiStyles.customPalette("#3E6B89", "#1A2230", "#20242B");
+
+        assertEquals(
+            UiStyles.outerDividerColor(lightBoardOnDarkOuter),
+            UiStyles.outerDividerColor(darkBoardOnDarkOuter));
+        assertEquals(
+            UiStyles.outerBorderColor(lightBoardOnDarkOuter),
+            UiStyles.outerBorderColor(darkBoardOnDarkOuter));
+        assertEquals(
+            UiStyles.outerControlFill(lightBoardOnDarkOuter),
+            UiStyles.outerControlFill(darkBoardOnDarkOuter));
+        assertEquals(
+            UiStyles.outerNumberPadFill(lightBoardOnDarkOuter),
+            UiStyles.outerNumberPadFill(darkBoardOnDarkOuter));
+        assertEquals("#D8C8AB", UiStyles.outerDividerColor(lightBoardOnDarkOuter));
+    }
 }

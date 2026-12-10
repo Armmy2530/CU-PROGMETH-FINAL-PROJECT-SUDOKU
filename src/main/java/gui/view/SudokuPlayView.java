@@ -406,6 +406,10 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
             veil.setVisible(cp);
         }
 
+        themeBackdrop.setStyle(state.isDarkSurface()
+            ? "-fx-background-color: rgba(16,12,9,0.45);"
+            : "-fx-background-color: rgba(245,240,231,0.40);");
+
         footer.setVisible(cp);
         place(statusBar, 0, 0, DESIGN_WIDTH, 114);
         place(presentation, cp ? 105 : 106, cp ? 124 : 220, cp ? 680 : 675, cp ? 776 : 675);

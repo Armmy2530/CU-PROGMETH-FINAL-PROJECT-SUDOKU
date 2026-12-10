@@ -104,20 +104,26 @@ public class StatusBarPane extends HBox implements ThemeListener {
 
         VBox mode = new VBox(captions[1], difficultyLabel);
         mode.setAlignment(Pos.CENTER_LEFT);
-        mode.setMinWidth(165);
+        mode.setMinWidth(200);
+        mode.setPrefWidth(200);
         captions[1].setText("Mode");
-        difficultyLabel.setMinWidth(Region.USE_PREF_SIZE);
+        difficultyLabel.setMinWidth(200);
+        difficultyLabel.setPrefWidth(200);
 
         VBox time = new VBox(captions[2], timerLabel);
         time.setAlignment(Pos.CENTER_LEFT);
-        time.setMinWidth(Region.USE_PREF_SIZE);
-        timerLabel.setMinWidth(Region.USE_PREF_SIZE);
+        time.setMinWidth(168);
+        time.setPrefWidth(168);
+        timerLabel.setMinWidth(168);
+        timerLabel.setPrefWidth(168);
         pauseButton.setStyle("-fx-padding: 0; -fx-background-color: transparent; -fx-cursor: hand;");
         pauseButton.setMinWidth(Region.USE_PREF_SIZE);
         pauseButton.setAccessibleText("Pause");
 
         mistakeTitle.setMinWidth(Region.USE_PREF_SIZE);
-        mistakesLabel.setMinWidth(Region.USE_PREF_SIZE);
+        mistakesLabel.setMinWidth(88);
+        mistakesLabel.setPrefWidth(88);
+        mistakesLabel.setAlignment(Pos.CENTER_RIGHT);
         variantLabel.setMinWidth(Region.USE_PREF_SIZE);
 
         Region spacer = new Region();
@@ -339,15 +345,16 @@ public class StatusBarPane extends HBox implements ThemeListener {
     }
 
     private void applyStyles() {
+        String controlFill = UiStyles.outerControlFill(palette);
         setStyle("-fx-background-color: transparent"
-                + "; -fx-border-color: " + palette.getColor(ThemeColorRole.BOX_BORDER)
+                + "; -fx-border-color: " + UiStyles.outerDividerColor(palette)
                 + "; -fx-border-width: 0 0 3 0;");
         for (Label caption : captions) {
             caption.setStyle(labelStyle(25.0, ThemeColorRole.TEXT_PRIMARY));
         }
         variantLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 18px; -fx-font-weight: 700;"
             + " -fx-text-fill: " + palette.getColor(ThemeColorRole.ACCENT)
-            + "; -fx-background-color: " + palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT)
+            + "; -fx-background-color: " + controlFill
             + "; -fx-background-radius: 999; -fx-padding: 6 14;");
         difficultyLabel.setStyle(labelStyle(48.0, ThemeColorRole.TEXT_PRIMARY));
         timerLabel.setStyle(labelStyle(48.0, ThemeColorRole.TEXT_PRIMARY));
@@ -355,8 +362,7 @@ public class StatusBarPane extends HBox implements ThemeListener {
         mistakesLabel.setStyle(labelStyle(48.0,
                 hasMistakes ? ThemeColorRole.ERROR_TEXT : ThemeColorRole.ACCENT)
                 + " -fx-font-weight: 800;");
-        String circleButtonStyle = "-fx-background-color: "
-            + palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT)
+        String circleButtonStyle = "-fx-background-color: " + controlFill
             + "; -fx-background-radius: 999; -fx-padding: 0; -fx-cursor: hand;";
         backHomeButton.setStyle(circleButtonStyle);
         redoButton.setStyle(circleButtonStyle);
