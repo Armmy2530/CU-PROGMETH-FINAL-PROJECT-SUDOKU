@@ -468,9 +468,9 @@ public class GameOverlayPane extends StackPane {
                 decorationLayer.getChildren().add(salad);
                 bobLoop(salad, -12);
 
-                Node laptop = CpArtwork.createLaptopCongrats(350, 245);
-                laptop.setLayoutX(970);
-                laptop.setLayoutY(665);
+                Node laptop = CpArtwork.createLaptopCongrats(445, 355);
+                laptop.setLayoutX(958);
+                laptop.setLayoutY(635);
                 cacheNode(laptop, CacheHint.SPEED);
                 decorationLayer.getChildren().add(laptop);
                 bobLoop(laptop, -10);

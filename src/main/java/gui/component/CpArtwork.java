@@ -20,8 +20,6 @@ import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
 import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.shape.StrokeLineJoin;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
 import logic.board.Difficulty;
 
 /**
@@ -34,29 +32,25 @@ public final class CpArtwork {
     }
 
     /**
-     * Builds the top-left salad bowl "Theme Mode" badge shown in Figma Home and CP-Home frames.
+     * Builds the latest Figma salad bowl icon ({@code salad-bowl.png}).
      *
      * @param size target width/height in pixels
-     * @return visual node representing the salad bowl badge
+     * @return visual node representing the salad bowl icon
      */
     public static Node createSaladBowlIcon(double size) {
-        return UiStyles.optionalImage("salad-bowl", size, size)
-            .<Node>map(view -> view)
-            .orElseGet(() -> buildVectorSaladBowl(size, false));
+        return UiStyles.image("salad-bowl", size, size);
     }
 
     /**
      * Builds the Home-screen Theme Mode salad bowl button with curved {@code Theme Mode} lettering
-     * when {@code theme-mode-bowl.png} is bundled, falling back to the plain salad bowl vector.
+     * ({@code theme-mode-bowl.png}).
      *
      * @param width  target fit width in pixels
      * @param height target fit height in pixels
      * @return visual node for the Theme Mode button
      */
     public static Node createThemeModeBowlBadge(double width, double height) {
-        return UiStyles.optionalImage("theme-mode-bowl", width, height)
-            .<Node>map(view -> view)
-            .orElseGet(() -> buildVectorSaladBowl(Math.min(width, height), true));
+        return UiStyles.image("theme-mode-bowl", width, height);
     }
 
     /**
@@ -103,7 +97,7 @@ public final class CpArtwork {
     public static Node createLettuceAccent(double size) {
         return UiStyles.optionalImage("lettuce-accent", size, size)
             .<Node>map(view -> view)
-            .orElseGet(() -> UiStyles.image("lettuce-1", size, size));
+            .orElseGet(() -> UiStyles.image("lettuce", size, size));
     }
 
     /**
@@ -158,57 +152,6 @@ public final class CpArtwork {
         wrapper.setMaxSize(26, 26);
         wrapper.setMouseTransparent(true);
         return wrapper;
-    }
-
-    private static Node buildVectorSaladBowl(double size, boolean showLabel) {
-        double scale = size / 88.0;
-        Pane pane = new Pane();
-        pane.setPrefSize(size, size);
-        pane.setMinSize(size, size);
-        pane.setMaxSize(size, size);
-        pane.setMouseTransparent(true);
-
-        // Lettuce leaves peeking out of the bowl
-        Circle leafLeft = new Circle(28 * scale, 33 * scale, 16 * scale, Color.web("#8DBB5B"));
-        Circle leafCenter = new Circle(44 * scale, 26 * scale, 18 * scale, Color.web("#9ECC67"));
-        Circle leafRight = new Circle(60 * scale, 34 * scale, 15 * scale, Color.web("#7EAA4E"));
-        for (Circle leaf : new Circle[] {leafLeft, leafCenter, leafRight}) {
-            leaf.setStroke(Color.web("#4A3728"));
-            leaf.setStrokeWidth(1.6 * scale);
-        }
-
-        // Cherry tomatoes
-        Circle tomatoLeft = new Circle(32 * scale, 28 * scale, 7.5 * scale, Color.web("#D95338"));
-        Circle tomatoRight = new Circle(56 * scale, 30 * scale, 7.0 * scale, Color.web("#E16549"));
-        tomatoLeft.setStroke(Color.web("#4A3728"));
-        tomatoLeft.setStrokeWidth(1.4 * scale);
-        tomatoRight.setStroke(Color.web("#4A3728"));
-        tomatoRight.setStrokeWidth(1.4 * scale);
-
-        // Wooden salad bowl arc
-        Arc bowl = new Arc(44 * scale, 43 * scale, 34 * scale, 30 * scale, 180, 180);
-        bowl.setType(ArcType.CHORD);
-        bowl.setFill(Color.web("#D8B88C"));
-        bowl.setStroke(Color.web("#4A3728"));
-        bowl.setStrokeWidth(2.0 * scale);
-
-        // Rim ellipse
-        Ellipse rim = new Ellipse(44 * scale, 43 * scale, 34 * scale, 6 * scale);
-        rim.setFill(Color.web("#E8CFA9"));
-        rim.setStroke(Color.web("#4A3728"));
-        rim.setStrokeWidth(1.8 * scale);
-
-        pane.getChildren().addAll(leafLeft, leafCenter, leafRight, tomatoLeft, tomatoRight, bowl, rim);
-
-        if (showLabel) {
-            Label tag = new Label("Theme Mode");
-            tag.setFont(Font.font("Manrope", FontWeight.BOLD, Math.max(8, 10 * scale)));
-            tag.setTextFill(Color.web("#4A3728"));
-            tag.setLayoutX(12 * scale);
-            tag.setLayoutY(52 * scale);
-            pane.getChildren().add(tag);
-        }
-        return pane;
     }
 
     private static Node buildVectorCpHero(double width, double height) {
@@ -322,9 +265,7 @@ public final class CpArtwork {
      * @return laptop visual node
      */
     public static Node createLaptopCongrats(double width, double height) {
-        return UiStyles.optionalImage("laptop-congrats", width, height)
-            .<Node>map(view -> view)
-            .orElseGet(() -> buildVectorLaptopCongrats(width, height));
+        return UiStyles.image("laptop-congrats", width, height);
     }
 
     /**
@@ -482,68 +423,26 @@ public final class CpArtwork {
     private static Node buildVectorCryingSalad(double size) {
         StackPane stack = new StackPane();
         stack.setPrefSize(size, size);
+        stack.setAlignment(Pos.CENTER);
         stack.setMouseTransparent(true);
-        Node bowl = buildVectorSaladBowl(size, false);
+
+        Node bowl = createSaladBowlIcon(size);
+
         Pane tears = new Pane();
         tears.setPrefSize(size, size);
         double s = size / 100.0;
-        Circle tearLeft = new Circle(38 * s, 68 * s, 4.2 * s, Color.web("#66B3E8"));
-        Circle tearRight = new Circle(62 * s, 68 * s, 4.2 * s, Color.web("#66B3E8"));
-        Arc frown = new Arc(50 * s, 72 * s, 8 * s, 5 * s, 20, 140);
+        Circle tearLeft = new Circle(35 * s, 68 * s, 4.4 * s, Color.web("#5AAEE8"));
+        Circle tearRight = new Circle(65 * s, 68 * s, 4.4 * s, Color.web("#5AAEE8"));
+        Arc frown = new Arc(50 * s, 72 * s, 8.5 * s, 5.2 * s, 20, 140);
         frown.setType(ArcType.OPEN);
         frown.setFill(Color.TRANSPARENT);
         frown.setStroke(Color.web("#4A3728"));
-        frown.setStrokeWidth(2.2 * s);
+        frown.setStrokeWidth(2.4 * s);
+        frown.setStrokeLineCap(StrokeLineCap.ROUND);
         tears.getChildren().addAll(tearLeft, tearRight, frown);
+
         stack.getChildren().addAll(bowl, tears);
         return stack;
-    }
-
-    private static Node buildVectorLaptopCongrats(double width, double height) {
-        Pane pane = new Pane();
-        pane.setPrefSize(width, height);
-        pane.setMinSize(width, height);
-        pane.setMaxSize(width, height);
-        pane.setMouseTransparent(true);
-
-        double screenW = width * 0.86;
-        double screenH = height * 0.72;
-        double screenX = (width - screenW) / 2.0;
-
-        Rectangle bezel = new Rectangle(screenX, 0, screenW, screenH);
-        bezel.setArcWidth(18);
-        bezel.setArcHeight(18);
-        bezel.setFill(Color.web("#D9BF90"));
-        bezel.setStroke(Color.web("#4A3728"));
-        bezel.setStrokeWidth(3.0);
-
-        Rectangle display = new Rectangle(screenX + 12, 12, screenW - 24, screenH - 24);
-        display.setArcWidth(10);
-        display.setArcHeight(10);
-        display.setFill(Color.web("#1E222B"));
-
-        Label codeLine = new Label("print(\"CONGRATS!\")");
-        codeLine.setLayoutX(screenX + 26);
-        codeLine.setLayoutY(36);
-        codeLine.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 16px;"
-            + " -fx-text-fill: #E6D8B8;");
-
-        Label outputLine = new Label("CONGRATS!");
-        outputLine.setLayoutX(screenX + 28);
-        outputLine.setLayoutY(screenH * 0.52);
-        outputLine.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 28px;"
-            + " -fx-font-weight: bold; -fx-text-fill: #98D670;");
-
-        Rectangle base = new Rectangle(0, screenH + 4, width, height - screenH - 8);
-        base.setArcWidth(14);
-        base.setArcHeight(14);
-        base.setFill(Color.web("#E6CE9E"));
-        base.setStroke(Color.web("#4A3728"));
-        base.setStrokeWidth(3.0);
-
-        pane.getChildren().addAll(bezel, display, codeLine, outputLine, base);
-        pane.setRotate(7.0);
-        return pane;
     }
 
     private enum ProfessorPose {

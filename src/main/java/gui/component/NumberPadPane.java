@@ -193,7 +193,7 @@ public class NumberPadPane extends GridPane implements ThemeListener {
             double height = cp ? 139.333 : 114.0;
             StackPane face = new StackPane();
             if (cp) {
-                face.getChildren().add(UiStyles.image("lettuce-" + (index + 1), width, height));
+                face.getChildren().add(UiStyles.image("lettuce", width, height));
             }
             numbers[index].setTranslateY(cp ? 4.0 : 0.0);
             face.getChildren().add(numbers[index]);
