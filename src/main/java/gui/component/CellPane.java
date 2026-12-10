@@ -1,6 +1,9 @@
 package gui.component;
 
 import java.util.function.Consumer;
+import javafx.animation.PauseTransition;
+import javafx.animation.ScaleTransition;
+import javafx.animation.SequentialTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
@@ -21,6 +24,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.util.Duration;
 import logic.board.BoardPosition;
 import logic.board.Cell;
 import logic.theme.ThemeColorRole;
@@ -60,6 +64,8 @@ public class CellPane extends StackPane implements ThemeListener {
     private boolean hasConflict;
     private boolean isHintHighlighted;
     private boolean isDiagonalHighlighted;
+    private boolean isCompletionHighlighted;
+    private boolean isMasked;
 
     /**
      * Creates an empty cell view using the supplied theme.
@@ -107,6 +113,8 @@ public class CellPane extends StackPane implements ThemeListener {
         valueLabel.setText(cell.isEmpty() ? "" : Integer.toString(cell.getValue()));
         valueLabel.setVisible(!cell.isEmpty());
         notesGrid.setVisible(cell.isEmpty());
+        valueLabel.setOpacity(isMasked ? 0.0 : 1.0);
+        notesGrid.setOpacity(isMasked ? 0.0 : 1.0);
         for (int digit = 1; digit <= GRID_SIZE; digit++) {
             noteLabels[digit - 1].setText(cell.hasNote(digit) ? Integer.toString(digit) : "");
         }
@@ -185,6 +193,48 @@ public class CellPane extends StackPane implements ThemeListener {
     public void setDiagonalHighlighted(boolean highlighted) {
         isDiagonalHighlighted = highlighted;
         refreshAppearance();
+    }
+
+    /**
+     * Hides or restores digit and note visibility when the game is paused.
+     *
+     * @param masked {@code true} to conceal cell contents behind the pause overlay
+     */
+    public void setMasked(boolean masked) {
+        this.isMasked = masked;
+        valueLabel.setOpacity(masked ? 0.0 : 1.0);
+        notesGrid.setOpacity(masked ? 0.0 : 1.0);
+    }
+
+    /**
+     * Plays the sequential pop-and-glow wave animation when this cell's row, column,
+     * 3x3 box, or diagonal is completed.
+     *
+     * @param delay staggered start delay for left-to-right / top-to-bottom wave motion
+     */
+    public void playCompletionPulse(Duration delay) {
+        PauseTransition wait = new PauseTransition(delay);
+        wait.setOnFinished(event -> {
+            isCompletionHighlighted = true;
+            refreshAppearance();
+        });
+
+        ScaleTransition popUp = new ScaleTransition(Duration.millis(150), this);
+        popUp.setToX(1.10);
+        popUp.setToY(1.10);
+
+        ScaleTransition settle = new ScaleTransition(Duration.millis(210), this);
+        settle.setToX(1.0);
+        settle.setToY(1.0);
+
+        PauseTransition hold = new PauseTransition(Duration.millis(420));
+        hold.setOnFinished(event -> {
+            isCompletionHighlighted = false;
+            refreshAppearance();
+        });
+
+        SequentialTransition sequence = new SequentialTransition(wait, popUp, settle, hold);
+        sequence.play();
     }
 
     /**
@@ -309,6 +359,9 @@ public class CellPane extends StackPane implements ThemeListener {
         }
         if (isHintHighlighted) {
             role = ThemeColorRole.CELL_HINT_HIGHLIGHT;
+        }
+        if (isCompletionHighlighted) {
+            role = ThemeColorRole.CELL_SAME_DIGIT;
         }
         return hasConflict ? ThemeColorRole.ERROR_BACKGROUND : role;
     }

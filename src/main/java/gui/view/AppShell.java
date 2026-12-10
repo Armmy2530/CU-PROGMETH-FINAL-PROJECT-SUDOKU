@@ -3,13 +3,16 @@
  */
 package gui.view;
 
+import gui.animation.UnitCompletionTracker;
 import gui.component.ToolbarPane;
 import gui.theme.ThemeAppearanceState;
+import java.util.List;
 import java.util.Set;
 import java.util.function.LongConsumer;
 import javafx.application.Platform;
 import javafx.scene.layout.StackPane;
 import logic.board.BoardPosition;
+import logic.board.ConstraintGroup;
 import logic.board.Difficulty;
 import logic.board.VariantType;
 import logic.game.GameSession;
@@ -18,15 +21,19 @@ import logic.theme.ThemeManager;
 
 /**
  * Coordinates navigation between {@link HomeView} and {@link SudokuPlayView}, synchronizing
- * {@link ThemeManager} palettes, {@link ThemeAppearanceState}, and {@link GameSession} playback.
+ * {@link ThemeManager} palettes, {@link ThemeAppearanceState}, unit-completion animations,
+ * modal overlays (Paused/Won/Lost), and {@link GameSession} playback.
  */
 public class AppShell extends StackPane {
 
     private final ThemeManager themeManager;
     private final GameSession session;
+    private final UnitCompletionTracker completionTracker = new UnitCompletionTracker();
     private final HomeView homeView;
     private SudokuPlayView playView;
     private ThemeAppearanceState appearanceState;
+    private VariantType activeVariant = VariantType.STANDARD;
+    private Difficulty activeDifficulty = Difficulty.EASY;
     private final LongConsumer timerTickListener;
 
     /**
@@ -105,20 +112,21 @@ public class AppShell extends StackPane {
      * @param difficulty puzzle difficulty
      */
     public void startNewGame(VariantType variant, Difficulty difficulty) {
+        this.activeVariant = variant;
+        this.activeDifficulty = difficulty;
         homeView.setThemePopupOpen(false);
         session.startNewGame(variant, difficulty);
+        completionTracker.reset(session.getBoard());
         if (playView == null) {
             playView = createPlayView();
         } else {
             playView.getBoardPane().setBoard(session.getBoard());
             playView.getHintBanner().clearHint();
             playView.showHintBanner(false);
-            playView.getStatusBar().setPaused(false);
-            playView.getToolbar().setPaused(false);
-            playView.getNumberPad().setInputEnabled(true);
             playView.applyAppearance(appearanceState);
             playView.refresh(session);
         }
+        playView.syncOverlayForSession(session);
         getChildren().setAll(playView);
     }
 
@@ -131,6 +139,8 @@ public class AppShell extends StackPane {
         }
         if (playView != null) {
             playView.setThemePopupOpen(false);
+            playView.getGameOverlay().hideOverlay();
+            playView.getBoardPane().setPausedMask(false);
         }
         homeView.applyAppearance(appearanceState);
         getChildren().setAll(homeView);
@@ -167,48 +177,94 @@ public class AppShell extends StackPane {
             view.setThemePopupOpen(!view.isThemePopupOpen()));
 
         view.getNumberPad().setOnNumberSelected(digit -> {
+            if (session.getStatus() != GameStatus.PLAYING) {
+                return;
+            }
             BoardPosition position = view.getBoardPane().getSelectedPosition();
             if (position != null) {
                 session.applyInput(position.getRow(), position.getCol(), digit);
                 view.getHintBanner().clearHint();
                 view.showHintBanner(false);
                 view.getBoardPane().setHintPositions(Set.of());
-                view.refresh(session);
+                afterBoardMutation(view);
             }
         });
 
         view.getToolbar().setOnModeChanged(session::setInputMode);
 
-        Runnable pauseToggle = () -> {
-            boolean wasRunning = session.getTimer().isRunning();
-            if (wasRunning) {
-                session.pause();
-            } else {
-                session.resume();
-            }
-            view.getStatusBar().setPaused(wasRunning);
-            view.getToolbar().setPaused(wasRunning);
-            view.getNumberPad().setInputEnabled(!wasRunning);
-        };
+        Runnable pauseToggle = () -> togglePause(view);
         view.getStatusBar().setOnPause(pauseToggle);
-
         view.getToolbar().setOnAction(action -> handleToolbarAction(view, action, pauseToggle));
+
+        view.getGameOverlay().setOnResume(() -> {
+            if (session.getStatus() == GameStatus.PAUSED) {
+                session.resume();
+                view.refresh(session);
+                view.syncOverlayForSession(session);
+            }
+        });
+        view.getGameOverlay().setOnRestart(() -> restartPuzzle(view));
+        view.getGameOverlay().setOnNewGame(() -> startNewGame(activeVariant, activeDifficulty));
+        view.getGameOverlay().setOnHome(this::showHome);
+
         return view;
+    }
+
+    private void togglePause(SudokuPlayView view) {
+        if (session.getStatus() == GameStatus.PLAYING) {
+            session.pause();
+        } else if (session.getStatus() == GameStatus.PAUSED) {
+            session.resume();
+        }
+        view.refresh(session);
+        view.syncOverlayForSession(session);
+    }
+
+    private void restartPuzzle(SudokuPlayView view) {
+        session.restartCurrentPuzzle();
+        completionTracker.reset(session.getBoard());
+        view.getBoardPane().setBoard(session.getBoard());
+        view.getHintBanner().clearHint();
+        view.showHintBanner(false);
+        view.refresh(session);
+        view.syncOverlayForSession(session);
+    }
+
+    private void afterBoardMutation(SudokuPlayView view) {
+        view.refresh(session);
+        List<ConstraintGroup> completed = completionTracker.detectNewlyCompleted(session.getBoard());
+        if (!completed.isEmpty()) {
+            view.celebrateCompletedUnits(completed);
+        }
+        if ((session.getStatus() == GameStatus.WON) || (session.getStatus() == GameStatus.LOST)) {
+            view.syncOverlayForSession(session);
+        }
     }
 
     private void handleToolbarAction(
             SudokuPlayView view,
             ToolbarPane.Action action,
             Runnable pauseToggle) {
+        if ((action != ToolbarPane.Action.PAUSE) && (session.getStatus() != GameStatus.PLAYING)) {
+            return;
+        }
         switch (action) {
-            case UNDO -> session.undo();
-            case REDO -> session.redo();
-            case PAUSE -> pauseToggle.run();
+            case UNDO -> {
+                session.undo();
+                completionTracker.detectNewlyCompleted(session.getBoard());
+            }
+            case REDO -> {
+                session.redo();
+                afterBoardMutation(view);
+                return;
+            }
+            case PAUSE -> {
+                pauseToggle.run();
+                return;
+            }
             case RESTART -> {
-                session.restartCurrentPuzzle();
-                view.getBoardPane().setBoard(session.getBoard());
-                view.getHintBanner().clearHint();
-                view.showHintBanner(false);
+                restartPuzzle(view);
+                return;
             }
             case HINT -> {
                 session.requestHint().ifPresentOrElse(
@@ -222,6 +278,9 @@ public class AppShell extends StackPane {
                 view.getHintBanner().clearHint();
                 view.showHintBanner(false);
                 view.getBoardPane().setHintPositions(Set.of());
+                afterBoardMutation(view);
+                view.getToolbar().setActionEnabled(ToolbarPane.Action.APPLY_HINT, false);
+                return;
             }
         }
         view.refresh(session);

@@ -3,8 +3,10 @@
  */
 package gui.view;
 
+import gui.component.BoardCelebrationOverlay;
 import gui.component.BoardGridPane;
 import gui.component.BoardPresentationPane;
+import gui.component.GameOverlayPane;
 import gui.component.HintBannerPane;
 import gui.component.NumberPadPane;
 import gui.component.StatusBarPane;
@@ -13,6 +15,7 @@ import gui.component.ToolbarPane;
 import gui.theme.ThemeAppearanceState;
 import gui.theme.UiStyles;
 import gui.theme.UiTheme;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import javafx.geometry.Pos;
@@ -24,7 +27,9 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import logic.board.ConstraintGroup;
 import logic.game.GameSession;
+import logic.game.GameStatus;
 import logic.theme.ThemeColorRole;
 import logic.theme.ThemeListener;
 import logic.theme.ThemePalette;
@@ -49,6 +54,8 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
     private final ToolbarPane toolbar;
     private final StatusBarPane statusBar;
     private final HintBannerPane hintBanner;
+    private final BoardCelebrationOverlay celebrationOverlay = new BoardCelebrationOverlay();
+    private final GameOverlayPane gameOverlay = new GameOverlayPane();
     private final Region themeBackdrop = new Region();
     private final ThemePopupPane themePopup;
     private final Label footer = new Label(
@@ -130,6 +137,8 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
             statusBar,
             footer,
             hintBanner,
+            celebrationOverlay,
+            gameOverlay,
             themeBackdrop,
             themePopup
         );
@@ -186,6 +195,81 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
      */
     public HintBannerPane getHintBanner() {
         return hintBanner;
+    }
+
+    /**
+     * Returns the Paused/Won/Lost modal overlay pane.
+     *
+     * @return game overlay pane
+     */
+    public GameOverlayPane getGameOverlay() {
+        return gameOverlay;
+    }
+
+    /**
+     * Plays both the board cell wave and surrounding celebration sparkles/CP artwork
+     * for newly solved rows, columns, 3x3 boxes, or diagonals.
+     *
+     * @param completedGroups newly solved constraint groups
+     */
+    public void celebrateCompletedUnits(List<ConstraintGroup> completedGroups) {
+        if ((completedGroups == null) || completedGroups.isEmpty()) {
+            return;
+        }
+        board.playUnitCompletionWave(completedGroups);
+        celebrationOverlay.playUnitCompleted(completedGroups, appearanceState);
+    }
+
+    /**
+     * Synchronizes the Paused/Won/Lost modal overlay and board pause mask with {@code session}.
+     *
+     * @param session active game session
+     */
+    public void syncOverlayForSession(GameSession session) {
+        GameStatus status = session.getStatus();
+        if (status == GameStatus.PAUSED) {
+            board.setPausedMask(true);
+            numberPad.setInputEnabled(false);
+            statusBar.setPaused(true);
+            toolbar.setPaused(true);
+            gameOverlay.showOverlay(
+                GameOverlayPane.OverlayKind.PAUSED,
+                session.getElapsedSeconds(),
+                session.getDifficulty(),
+                session.getBoard().getVariantType(),
+                appearanceState
+            );
+        } else if (status == GameStatus.WON) {
+            board.setPausedMask(false);
+            numberPad.setInputEnabled(false);
+            statusBar.setPaused(false);
+            toolbar.setPaused(false);
+            gameOverlay.showOverlay(
+                GameOverlayPane.OverlayKind.WON,
+                session.getElapsedSeconds(),
+                session.getDifficulty(),
+                session.getBoard().getVariantType(),
+                appearanceState
+            );
+        } else if (status == GameStatus.LOST) {
+            board.setPausedMask(false);
+            numberPad.setInputEnabled(false);
+            statusBar.setPaused(false);
+            toolbar.setPaused(false);
+            gameOverlay.showOverlay(
+                GameOverlayPane.OverlayKind.LOST,
+                session.getElapsedSeconds(),
+                session.getDifficulty(),
+                session.getBoard().getVariantType(),
+                appearanceState
+            );
+        } else {
+            board.setPausedMask(false);
+            numberPad.setInputEnabled(true);
+            statusBar.setPaused(false);
+            toolbar.setPaused(false);
+            gameOverlay.hideOverlay();
+        }
     }
 
     /**
@@ -299,6 +383,9 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
             cp ? 418.002 : 390, cp ? 446.253 : 390);
         place(footer, 114, 933, 1226, 67);
         place(hintBanner, 820, 118, 560, 100);
+        place(celebrationOverlay, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
+        place(gameOverlay, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
+        gameOverlay.applyAppearance(state);
         themePopup.syncFromState(state);
     }
 

@@ -18,6 +18,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.RowConstraints;
 import javafx.scene.paint.Color;
+import javafx.util.Duration;
 import logic.board.AbstractSudokuBoard;
 import logic.board.BoardPosition;
 import logic.board.Cell;
@@ -150,6 +151,42 @@ public class BoardGridPane extends GridPane implements ThemeListener {
         for (CellPane[] row : cells) {
             for (CellPane cellPane : row) {
                 updateCell(cellPane, peers, conflicts, diagonalPositions, selectedValue);
+            }
+        }
+    }
+
+    /**
+     * Hides or restores digits and notes across all 81 cells while the game is paused.
+     *
+     * @param masked {@code true} to conceal puzzle values behind the pause menu
+     */
+    public void setPausedMask(boolean masked) {
+        for (CellPane[] row : cells) {
+            for (CellPane cellPane : row) {
+                cellPane.setMasked(masked);
+            }
+        }
+    }
+
+    /**
+     * Plays a staggered left-to-right / top-to-bottom wave pulse across every newly completed
+     * row, column, 3x3 box, or diagonal.
+     *
+     * @param completedGroups newly solved constraint groups
+     */
+    public void playUnitCompletionWave(List<ConstraintGroup> completedGroups) {
+        if ((completedGroups == null) || completedGroups.isEmpty()) {
+            return;
+        }
+        Set<BoardPosition> animated = new HashSet<>();
+        for (ConstraintGroup group : completedGroups) {
+            List<BoardPosition> positions = group.getPositions();
+            for (int index = 0; index < positions.size(); index++) {
+                BoardPosition pos = positions.get(index);
+                if (animated.add(pos)) {
+                    cells[pos.getRow()][pos.getCol()]
+                        .playCompletionPulse(Duration.millis(index * 55.0));
+                }
             }
         }
     }
