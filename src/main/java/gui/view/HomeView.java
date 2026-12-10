@@ -1,0 +1,454 @@
+/*
+ * Scaled 1440x1024 Home screen matching Figma Home, CP - Home, and Theme Mode layouts.
+ */
+package gui.view;
+
+import gui.component.CpArtwork;
+import gui.component.ThemePopupPane;
+import gui.theme.ThemeAppearanceState;
+import gui.theme.UiStyles;
+import gui.theme.UiTheme;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import javafx.animation.ScaleTransition;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Group;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.util.Duration;
+import logic.board.Difficulty;
+import logic.board.VariantType;
+import logic.theme.ThemeColorRole;
+import logic.theme.ThemePalette;
+
+/**
+ * Interactive Home screen matching the Figma {@code Home}, {@code CP - Home}, and
+ * {@code CP - Home button press} frames with live Theme Mode selection and variant/difficulty launch.
+ */
+public class HomeView extends StackPane {
+
+    private static final double DESIGN_WIDTH = 1440.0;
+    private static final double DESIGN_HEIGHT = 1024.0;
+    private static final Duration PRESS_ANIM_DURATION = Duration.millis(110);
+
+    private final Pane canvas = new Pane();
+    private final Group scaled;
+    private final ImageView cpBackground = UiStyles.image("background-cp", DESIGN_WIDTH, DESIGN_HEIGHT);
+    private final ImageView customBackground = new ImageView();
+    private final Region cpVeil = new Region();
+    private final Region modalBackdrop = new Region();
+
+    private final Button themeModeButton = new Button();
+    private final Label themeModeCaption = new Label("Theme Mode");
+    private final ThemePopupPane themePopup;
+
+    private final VBox normalBrandBox = new VBox(8);
+    private final Label normalCpLabel = new Label("CP");
+    private final Label normalSudokuLabel = new Label("SUDOKU");
+    private final Label normalSubtitleLabel = new Label("for everyone who loves CP and\nNUMBERS.");
+
+    private final VBox cpBrandBox = new VBox(6);
+    private final Label cpSudokuLabel = new Label("SUDOKU");
+    private final Label cpSubtitleLabel = new Label("we love CP and NUMBERS.");
+
+    private final VBox puzzleCard = new VBox(24);
+    private final Label chooseTitle = new Label("Choose your puzzle");
+    private final HBox variantBar = new HBox(12);
+    private final Map<VariantType, Button> variantButtons = new EnumMap<>(VariantType.class);
+    private final Map<Difficulty, Button> difficultyButtons = new EnumMap<>(Difficulty.class);
+
+    private ThemeAppearanceState appearanceState;
+    private VariantType selectedVariant = VariantType.STANDARD;
+    private BiConsumer<VariantType, Difficulty> onStartGame;
+    private Consumer<ThemeAppearanceState> onAppearanceChanged;
+
+    /**
+     * Creates the Home screen initialized with {@code initialState}.
+     *
+     * @param initialState starting appearance state
+     */
+    public HomeView(ThemeAppearanceState initialState) {
+        UiStyles.loadFonts();
+        this.appearanceState = Objects.requireNonNull(initialState, "initialState must not be null");
+        this.themePopup = new ThemePopupPane(this.appearanceState);
+
+        canvas.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        canvas.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        canvas.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+
+        configureBackgroundLayers();
+        configureThemeModeButton();
+        configureNormalBrand();
+        configureCpBrand();
+        configurePuzzleCard();
+        configureThemeOverlay();
+
+        canvas.getChildren().addAll(
+            cpBackground,
+            customBackground,
+            cpVeil,
+            normalBrandBox,
+            cpBrandBox,
+            puzzleCard,
+            themeModeButton,
+            modalBackdrop,
+            themePopup
+        );
+
+        scaled = new Group(canvas);
+        getChildren().add(scaled);
+        widthProperty().addListener((obs, oldVal, newVal) -> fit());
+        heightProperty().addListener((obs, oldVal, newVal) -> fit());
+
+        applyAppearance(this.appearanceState);
+    }
+
+    /**
+     * Registers the callback invoked when the player chooses a difficulty to start a puzzle.
+     *
+     * @param handler callback receiving chosen {@link VariantType} and {@link Difficulty}
+     */
+    public void setOnStartGame(BiConsumer<VariantType, Difficulty> handler) {
+        this.onStartGame = handler;
+    }
+
+    /**
+     * Registers the callback invoked when the player updates the theme from the Home popover.
+     *
+     * @param handler callback receiving the updated {@link ThemeAppearanceState}
+     */
+    public void setOnAppearanceChanged(Consumer<ThemeAppearanceState> handler) {
+        this.onAppearanceChanged = handler;
+    }
+
+    /**
+     * Returns the currently selected Sudoku board variant.
+     *
+     * @return selected {@link VariantType}
+     */
+    public VariantType getSelectedVariant() {
+        return selectedVariant;
+    }
+
+    /**
+     * Updates the selected Sudoku board variant shown in the card toggle.
+     *
+     * @param variant target board variant
+     */
+    public void setSelectedVariant(VariantType variant) {
+        this.selectedVariant = Objects.requireNonNull(variant, "variant must not be null");
+        styleVariantButtons();
+    }
+
+    /**
+     * Opens or closes the floating Theme Mode popover.
+     *
+     * @param open {@code true} to display the popover
+     */
+    public void setThemePopupOpen(boolean open) {
+        modalBackdrop.setVisible(open);
+        modalBackdrop.setManaged(open);
+        themePopup.setVisible(open);
+        themePopup.setManaged(open);
+        if (open) {
+            themePopup.syncFromState(appearanceState);
+        }
+    }
+
+    /**
+     * Applies the supplied {@link ThemeAppearanceState} across all Home screen visuals.
+     *
+     * @param state active appearance state
+     */
+    public void applyAppearance(ThemeAppearanceState state) {
+        this.appearanceState = Objects.requireNonNull(state, "state must not be null");
+        ThemePalette palette = state.getPalette();
+        boolean cp = state.getUiTheme() == UiTheme.CP;
+        boolean hasCustomBg = state.getCustomBackgroundImage() != null;
+
+        canvas.setStyle("-fx-background-color: " + palette.getColor(ThemeColorRole.BACKGROUND) + ";");
+        setStyle("-fx-background-color: " + palette.getColor(ThemeColorRole.BACKGROUND) + ";");
+
+        cpBackground.setVisible(cp);
+        cpVeil.setVisible(cp || hasCustomBg);
+
+        if (hasCustomBg) {
+            applyCoverImage(customBackground, state.getCustomBackgroundImage());
+            customBackground.setVisible(true);
+            cpVeil.setStyle(state.isDarkSurface()
+                ? "-fx-background-color: rgba(28,22,18,0.62);"
+                : "-fx-background-color: rgba(245,240,231,0.72);");
+        } else {
+            customBackground.setVisible(false);
+            cpVeil.setStyle("-fx-background-color: linear-gradient(to right, "
+                + "rgba(245,240,231,0.76) 0%, rgba(245,240,231,0.68) 50%, "
+                + "rgba(245,240,231,0.64) 100%);");
+        }
+
+        normalBrandBox.setVisible(!cp);
+        normalBrandBox.setManaged(!cp);
+        cpBrandBox.setVisible(cp);
+        cpBrandBox.setManaged(cp);
+
+        String primaryText = palette.getColor(ThemeColorRole.TEXT_PRIMARY);
+        String secondaryText = palette.getColor(ThemeColorRole.TEXT_SECONDARY);
+        normalCpLabel.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 164px;"
+            + " -fx-text-fill: " + primaryText + ";");
+        normalSudokuLabel.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 98px;"
+            + " -fx-text-fill: " + primaryText + ";");
+        normalSubtitleLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 28px;"
+            + " -fx-text-alignment: center; -fx-text-fill: " + secondaryText + ";");
+
+        cpSudokuLabel.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 92px;"
+            + " -fx-text-fill: #49372B;");
+        cpSubtitleLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 26px;"
+            + " -fx-text-fill: #594A3E;");
+
+        String cardBg = cp
+            ? "#D8C5AB"
+            : (state.isDarkSurface()
+                ? palette.getColor(ThemeColorRole.SURFACE)
+                : "#D8C5AB");
+        String cardBorder = state.isDarkSurface()
+            ? palette.getColor(ThemeColorRole.GRID_LINE)
+            : "rgba(73,55,43,0.12)";
+        puzzleCard.setStyle("-fx-background-color: " + cardBg
+            + "; -fx-background-radius: 36; -fx-border-color: " + cardBorder
+            + "; -fx-border-radius: 36; -fx-border-width: 1.5;"
+            + " -fx-effect: dropshadow(gaussian, rgba(40,28,18,0.16), 24, 0.08, 0, 10);");
+
+        chooseTitle.setStyle("-fx-font-family: 'Georgia'; -fx-font-size: 46px; -fx-text-fill: "
+            + (cp ? "#49372B" : primaryText) + ";");
+
+        themeModeCaption.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 13px;"
+            + " -fx-font-weight: 700; -fx-text-fill: " + primaryText + ";");
+        themeModeButton.setStyle("-fx-background-color: transparent; -fx-padding: 6;"
+            + " -fx-cursor: hand;");
+
+        styleVariantButtons();
+        styleDifficultyButtons();
+        themePopup.syncFromState(state);
+    }
+
+    private void configureBackgroundLayers() {
+        applyCoverImage(cpBackground, cpBackground.getImage());
+        cpBackground.setMouseTransparent(true);
+
+        customBackground.setFitWidth(DESIGN_WIDTH);
+        customBackground.setFitHeight(DESIGN_HEIGHT);
+        customBackground.setPreserveRatio(false);
+        customBackground.setMouseTransparent(true);
+        customBackground.setVisible(false);
+
+        cpVeil.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        cpVeil.setMouseTransparent(true);
+    }
+
+    private void applyCoverImage(ImageView target, Image source) {
+        if (source == null) {
+            return;
+        }
+        target.setImage(source);
+        double imageWidth = source.getWidth();
+        double imageHeight = source.getHeight();
+        if ((imageWidth > 0) && (imageHeight > 0)) {
+            double coverScale = Math.max(DESIGN_WIDTH / imageWidth, DESIGN_HEIGHT / imageHeight);
+            double cropWidth = DESIGN_WIDTH / coverScale;
+            double cropHeight = DESIGN_HEIGHT / coverScale;
+            target.setViewport(new Rectangle2D(
+                (imageWidth - cropWidth) / 2.0,
+                (imageHeight - cropHeight) / 2.0,
+                cropWidth,
+                cropHeight
+            ));
+        }
+        target.setFitWidth(DESIGN_WIDTH);
+        target.setFitHeight(DESIGN_HEIGHT);
+        target.setPreserveRatio(false);
+    }
+
+    private void configureThemeModeButton() {
+        Node bowlIcon = CpArtwork.createSaladBowlIcon(86);
+        VBox badge = new VBox(-6, bowlIcon, themeModeCaption);
+        badge.setAlignment(Pos.CENTER);
+        badge.setMouseTransparent(true);
+        themeModeButton.setGraphic(badge);
+        themeModeButton.setAccessibleText("Open Theme Mode selector");
+        themeModeButton.setOnAction(event -> setThemePopupOpen(!themePopup.isVisible()));
+        installPressAnimation(themeModeButton);
+        place(themeModeButton, 36, 26, 120, 114);
+    }
+
+    private void configureNormalBrand() {
+        HBox cpRow = new HBox(18, normalCpLabel, CpArtwork.createLettuceAccent(144));
+        cpRow.setAlignment(Pos.CENTER);
+        normalSubtitleLabel.setWrapText(true);
+        normalSubtitleLabel.setAlignment(Pos.CENTER);
+        normalBrandBox.setAlignment(Pos.CENTER);
+        normalBrandBox.getChildren().addAll(cpRow, normalSudokuLabel, normalSubtitleLabel);
+        place(normalBrandBox, 88, 255, 580, 480);
+    }
+
+    private void configureCpBrand() {
+        Node hero = CpArtwork.createCpHeroEmblem(460, 340);
+        cpBrandBox.setAlignment(Pos.CENTER);
+        cpBrandBox.getChildren().addAll(hero, cpSudokuLabel, cpSubtitleLabel);
+        place(cpBrandBox, 88, 175, 580, 620);
+    }
+
+    private void configurePuzzleCard() {
+        puzzleCard.setAlignment(Pos.TOP_CENTER);
+        puzzleCard.setPadding(new Insets(54, 58, 52, 58));
+
+        variantBar.setAlignment(Pos.CENTER);
+        for (VariantType variant : VariantType.values()) {
+            Button button = new Button(variant == VariantType.STANDARD
+                ? "Standard 9\u00D79"
+                : "Diagonal 9\u00D79");
+            button.setMinHeight(42);
+            button.setPrefWidth(196);
+            button.setOnAction(event -> setSelectedVariant(variant));
+            installPressAnimation(button);
+            variantButtons.put(variant, button);
+            variantBar.getChildren().add(button);
+        }
+
+        VBox diffStack = new VBox(22);
+        diffStack.setAlignment(Pos.CENTER);
+        for (Difficulty difficulty : new Difficulty[] {
+                Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD, Difficulty.EVIL}) {
+            Button button = new Button();
+            boolean primary = difficulty != Difficulty.EVIL;
+            button.setPrefWidth(primary ? 378 : 240);
+            button.setMinHeight(primary ? 96 : 52);
+            button.setPrefHeight(primary ? 96 : 52);
+            button.setOnAction(event -> {
+                if (onStartGame != null) {
+                    onStartGame.accept(selectedVariant, difficulty);
+                }
+            });
+            installPressAnimation(button);
+            difficultyButtons.put(difficulty, button);
+            diffStack.getChildren().add(button);
+        }
+
+        puzzleCard.getChildren().addAll(chooseTitle, variantBar, diffStack);
+        place(puzzleCard, 742, 148, 578, 728);
+    }
+
+    private void configureThemeOverlay() {
+        modalBackdrop.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        modalBackdrop.setStyle("-fx-background-color: rgba(245,240,231,0.45);");
+        modalBackdrop.setOnMouseClicked(event -> setThemePopupOpen(false));
+
+        themePopup.setOnCloseRequested(() -> setThemePopupOpen(false));
+        themePopup.setOnAppearanceChanged(nextState -> {
+            applyAppearance(nextState);
+            if (onAppearanceChanged != null) {
+                onAppearanceChanged.accept(nextState);
+            }
+        });
+
+        place(themePopup, 56, 146, 780, 480);
+        setThemePopupOpen(false);
+    }
+
+    private void styleVariantButtons() {
+        ThemePalette palette = appearanceState.getPalette();
+        boolean cp = appearanceState.getUiTheme() == UiTheme.CP;
+        String activeFill = cp ? "#4A3728" : palette.getColor(ThemeColorRole.ACCENT);
+        String inactiveBg = appearanceState.isDarkSurface()
+            ? "rgba(255,255,255,0.08)"
+            : "rgba(255,255,255,0.45)";
+        String inactiveText = cp ? "#49372B" : palette.getColor(ThemeColorRole.TEXT_PRIMARY);
+        String border = cp ? "#6D785B" : palette.getColor(ThemeColorRole.GRID_LINE);
+
+        for (Map.Entry<VariantType, Button> entry : variantButtons.entrySet()) {
+            boolean active = entry.getKey() == selectedVariant;
+            entry.getValue().setStyle("-fx-background-color: " + (active ? activeFill : inactiveBg)
+                + "; -fx-text-fill: " + (active ? "#FFFFFF" : inactiveText)
+                + "; -fx-font-family: 'Manrope'; -fx-font-size: 17px; -fx-font-weight: 700;"
+                + " -fx-background-radius: 999; -fx-border-color: "
+                + (active ? activeFill : border)
+                + "; -fx-border-radius: 999; -fx-border-width: 1.5; -fx-cursor: hand;");
+        }
+    }
+
+    private void styleDifficultyButtons() {
+        ThemePalette palette = appearanceState.getPalette();
+        boolean cp = appearanceState.getUiTheme() == UiTheme.CP;
+        String pillFill = cp ? "#72785D" : palette.getColor(ThemeColorRole.ACCENT);
+        String pillBorder = cp ? "#ECE3D5" : "rgba(255,255,255,0.55)";
+
+        for (Map.Entry<Difficulty, Button> entry : difficultyButtons.entrySet()) {
+            Difficulty difficulty = entry.getKey();
+            Button button = entry.getValue();
+            boolean primary = difficulty != Difficulty.EVIL;
+            String prefix = cp ? cpDifficultyPrefix(difficulty) : "";
+            button.setText(prefix + difficulty.getDisplayName());
+            if (primary) {
+                button.setStyle("-fx-background-color: " + pillFill
+                    + "; -fx-text-fill: #FFFFFF; -fx-font-family: 'Manrope'; -fx-font-size: 42px;"
+                    + " -fx-font-weight: 700; -fx-background-radius: 999;"
+                    + " -fx-border-color: " + pillBorder + "; -fx-border-width: 3;"
+                    + " -fx-border-radius: 999; -fx-cursor: hand;"
+                    + " -fx-effect: dropshadow(gaussian, rgba(45,32,20,0.22), 14, 0.1, 0, 5);");
+            } else {
+                String textColor = cp ? "#49372B" : palette.getColor(ThemeColorRole.TEXT_PRIMARY);
+                button.setStyle("-fx-background-color: transparent;"
+                    + " -fx-text-fill: " + textColor + "; -fx-font-family: 'Manrope';"
+                    + " -fx-font-size: 22px; -fx-font-weight: 700; -fx-background-radius: 999;"
+                    + " -fx-border-color: " + pillFill + "; -fx-border-width: 2;"
+                    + " -fx-border-radius: 999; -fx-cursor: hand;");
+            }
+        }
+    }
+
+    private String cpDifficultyPrefix(Difficulty difficulty) {
+        return switch (difficulty) {
+            case EASY -> "\uD83D\uDC35 ";
+            case MEDIUM -> "\uD83D\uDE48 ";
+            case HARD -> "\uD83E\uDD8D ";
+            case EVIL -> "\uD83D\uDD25 ";
+        };
+    }
+
+    private void installPressAnimation(Button button) {
+        button.setOnMousePressed(event -> animateScale(button, 0.95));
+        button.setOnMouseReleased(event -> animateScale(button, 1.0));
+        button.setOnMouseExited(event -> animateScale(button, 1.0));
+    }
+
+    private void animateScale(Node node, double target) {
+        ScaleTransition transition = new ScaleTransition(PRESS_ANIM_DURATION, node);
+        transition.setToX(target);
+        transition.setToY(target);
+        transition.play();
+    }
+
+    private void place(Region node, double x, double y, double width, double height) {
+        node.setManaged(false);
+        node.resizeRelocate(x, y, width, height);
+    }
+
+    private void fit() {
+        double factor = Math.min(getWidth() / DESIGN_WIDTH, getHeight() / DESIGN_HEIGHT);
+        if (factor > 0) {
+            scaled.setScaleX(factor);
+            scaled.setScaleY(factor);
+        }
+    }
+}

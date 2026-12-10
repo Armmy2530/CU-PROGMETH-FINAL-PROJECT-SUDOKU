@@ -1,3 +1,6 @@
+/*
+ * Scaled 1440x1024 gameplay screen matching Figma Play and CP - Play compositions.
+ */
 package gui.view;
 
 import gui.component.BoardGridPane;
@@ -5,26 +8,40 @@ import gui.component.BoardPresentationPane;
 import gui.component.HintBannerPane;
 import gui.component.NumberPadPane;
 import gui.component.StatusBarPane;
+import gui.component.ThemePopupPane;
 import gui.component.ToolbarPane;
+import gui.theme.ThemeAppearanceState;
 import gui.theme.UiStyles;
 import gui.theme.UiTheme;
-import javafx.scene.Group;
+import java.util.Objects;
+import java.util.function.Consumer;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.Group;
 import javafx.scene.control.Label;
+import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import logic.game.GameSession;
+import logic.theme.ThemeColorRole;
 import logic.theme.ThemeListener;
 import logic.theme.ThemePalette;
 
-/** Scales the Figma 1440x1024 composition while preserving its proportions. */
+/**
+ * Scales the Figma 1440x1024 play composition while preserving its proportions,
+ * supporting Light, Dark, CP Chula, and Custom themes with live theme switching.
+ */
 public class SudokuPlayView extends StackPane implements ThemeListener {
+
+    private static final double DESIGN_WIDTH = 1440.0;
+    private static final double DESIGN_HEIGHT = 1024.0;
+
     private final Pane canvas = new Pane();
     private final Group scaled;
-    private final ImageView background = UiStyles.image("background-cp", 1440, 1024);
+    private final ImageView background = UiStyles.image("background-cp", DESIGN_WIDTH, DESIGN_HEIGHT);
+    private final ImageView customBackground = new ImageView();
     private final Region veil = new Region();
     private final BoardGridPane board;
     private final BoardPresentationPane presentation;
@@ -32,80 +49,309 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
     private final ToolbarPane toolbar;
     private final StatusBarPane statusBar;
     private final HintBannerPane hintBanner;
+    private final Region themeBackdrop = new Region();
+    private final ThemePopupPane themePopup;
     private final Label footer = new Label(
         "We love Prog Meth, Data Structure, Digital Logic, Digital Logic Lab, Discrete, Stat, Com Eng Ess!");
-    private UiTheme theme = UiTheme.NORMAL;
 
+    private UiTheme theme = UiTheme.NORMAL;
+    private ThemeAppearanceState appearanceState;
+    private Consumer<ThemeAppearanceState> onAppearanceChanged;
+
+    /**
+     * Creates a gameplay view bound to {@code session}'s active board and {@code initialTheme}.
+     *
+     * @param session      active game session
+     * @param initialTheme starting artwork family
+     */
     public SudokuPlayView(GameSession session, UiTheme initialTheme) {
-        ThemePalette palette = UiStyles.palette(initialTheme);
-        canvas.setMinSize(1440, 1024); canvas.setPrefSize(1440, 1024); canvas.setMaxSize(1440, 1024);
+        this(session, initialTheme == UiTheme.CP
+            ? ThemeAppearanceState.defaultLight().withMode(gui.theme.ThemeModeOption.CP_CHULA)
+            : ThemeAppearanceState.defaultLight());
+    }
+
+    /**
+     * Creates a gameplay view bound to {@code session} and initialized with {@code initialState}.
+     *
+     * @param session      active game session
+     * @param initialState starting theme appearance state
+     */
+    public SudokuPlayView(GameSession session, ThemeAppearanceState initialState) {
+        this.appearanceState = Objects.requireNonNull(initialState, "initialState must not be null");
+        ThemePalette palette = appearanceState.getPalette();
+        canvas.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        canvas.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        canvas.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+
         board = new BoardGridPane(session.getBoard(), palette);
         presentation = new BoardPresentationPane(board);
         numberPad = new NumberPadPane(palette);
-        toolbar = new ToolbarPane(palette); toolbar.setHeaderPauseUsed(true);
-        toolbar.takeSupplementalControls(); // Only the four reference actions appear in this view.
+        toolbar = new ToolbarPane(palette);
+        toolbar.setHeaderPauseUsed(true);
+        toolbar.takeSupplementalControls();
         statusBar = new StatusBarPane(palette);
         hintBanner = new HintBannerPane(palette);
-        // Center-crop the photo to cover the complete Figma canvas without distortion.
-        double imageWidth = background.getImage().getWidth();
-        double imageHeight = background.getImage().getHeight();
-        double coverScale = Math.max(1440.0 / imageWidth, 1024.0 / imageHeight);
-        double cropWidth = 1440.0 / coverScale;
-        double cropHeight = 1024.0 / coverScale;
-        background.setViewport(new Rectangle2D((imageWidth - cropWidth) / 2,
-            (imageHeight - cropHeight) / 2, cropWidth, cropHeight));
-        background.setPreserveRatio(false);
-        veil.setStyle("-fx-background-color: linear-gradient(to right, "
-            + "rgba(245,240,231,0.96) 0%, rgba(245,240,231,0.92) 48%, rgba(245,240,231,0.82) 100%);");
-        veil.setPrefSize(1440, 1024); veil.setMouseTransparent(true);
+        themePopup = new ThemePopupPane(appearanceState);
+
+        applyCoverImage(background, background.getImage());
+        customBackground.setFitWidth(DESIGN_WIDTH);
+        customBackground.setFitHeight(DESIGN_HEIGHT);
+        customBackground.setPreserveRatio(false);
+        customBackground.setMouseTransparent(true);
+        customBackground.setVisible(false);
+
+        veil.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        veil.setMouseTransparent(true);
+
         footer.setAlignment(Pos.CENTER_LEFT);
-        footer.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 24px; -fx-font-weight: 400; -fx-text-fill: #000000;");
-        canvas.getChildren().addAll(background, veil, presentation, toolbar, numberPad,
-            statusBar, footer, hintBanner);
-        scaled = new Group(canvas); getChildren().add(scaled);
-        widthProperty().addListener((o, a, b) -> fit());
-        heightProperty().addListener((o, a, b) -> fit());
-        setUiTheme(initialTheme); refresh(session); showHintBanner(false);
+        footer.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 24px; -fx-font-weight: 400;"
+            + " -fx-text-fill: #000000;");
+
+        themeBackdrop.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        themeBackdrop.setStyle("-fx-background-color: rgba(245,240,231,0.40);");
+        themeBackdrop.setOnMouseClicked(event -> setThemePopupOpen(false));
+        themePopup.setOnCloseRequested(() -> setThemePopupOpen(false));
+        themePopup.setOnAppearanceChanged(nextState -> {
+            applyAppearance(nextState);
+            if (onAppearanceChanged != null) {
+                onAppearanceChanged.accept(nextState);
+            }
+        });
+        place(themePopup, 620, 120, 780, 480);
+        setThemePopupOpen(false);
+
+        canvas.getChildren().addAll(
+            background,
+            customBackground,
+            veil,
+            presentation,
+            toolbar,
+            numberPad,
+            statusBar,
+            footer,
+            hintBanner,
+            themeBackdrop,
+            themePopup
+        );
+        scaled = new Group(canvas);
+        getChildren().add(scaled);
+        widthProperty().addListener((obs, oldVal, newVal) -> fit());
+        heightProperty().addListener((obs, oldVal, newVal) -> fit());
+
+        applyAppearance(appearanceState);
+        refresh(session);
+        showHintBanner(false);
     }
-    public BoardGridPane getBoardPane() { return board; }
-    public NumberPadPane getNumberPad() { return numberPad; }
-    public ToolbarPane getToolbar() { return toolbar; }
-    public StatusBarPane getStatusBar() { return statusBar; }
-    public HintBannerPane getHintBanner() { return hintBanner; }
+
+    /**
+     * Returns the interactive 9x9 board grid component.
+     *
+     * @return board grid pane
+     */
+    public BoardGridPane getBoardPane() {
+        return board;
+    }
+
+    /**
+     * Returns the 3x3 digit input pad component.
+     *
+     * @return number pad pane
+     */
+    public NumberPadPane getNumberPad() {
+        return numberPad;
+    }
+
+    /**
+     * Returns the action toolbar component.
+     *
+     * @return toolbar pane
+     */
+    public ToolbarPane getToolbar() {
+        return toolbar;
+    }
+
+    /**
+     * Returns the top status bar component.
+     *
+     * @return status bar pane
+     */
+    public StatusBarPane getStatusBar() {
+        return statusBar;
+    }
+
+    /**
+     * Returns the hint explanation banner component.
+     *
+     * @return hint banner pane
+     */
+    public HintBannerPane getHintBanner() {
+        return hintBanner;
+    }
+
+    /**
+     * Registers a callback invoked when the player changes theme mid-game via the popup.
+     *
+     * @param handler appearance update callback
+     */
+    public void setOnAppearanceChanged(Consumer<ThemeAppearanceState> handler) {
+        this.onAppearanceChanged = handler;
+    }
+
+    /**
+     * Opens or closes the floating Theme Mode popup on the Play screen.
+     *
+     * @param open {@code true} to show the Theme Mode popup
+     */
+    public void setThemePopupOpen(boolean open) {
+        themeBackdrop.setVisible(open);
+        themeBackdrop.setManaged(open);
+        themePopup.setVisible(open);
+        themePopup.setManaged(open);
+        if (open) {
+            themePopup.syncFromState(appearanceState);
+        }
+    }
+
+    /**
+     * Returns whether the floating Theme Mode popup is currently visible.
+     *
+     * @return {@code true} when open
+     */
+    public boolean isThemePopupOpen() {
+        return themePopup.isVisible();
+    }
+
+    /**
+     * Refreshes board cells, remaining digit counts, status bar, and toolbar state from {@code session}.
+     *
+     * @param session active game session
+     */
     public void refresh(GameSession session) {
-        board.refresh(); numberPad.updateRemainingCounts(session.getBoard().getRemainingDigitCounts());
-        statusBar.render(session); toolbar.setInputMode(session.getInputMode());
+        board.refresh();
+        numberPad.updateRemainingCounts(session.getBoard().getRemainingDigitCounts());
+        statusBar.render(session);
+        toolbar.setInputMode(session.getInputMode());
         toolbar.setActionEnabled(ToolbarPane.Action.UNDO, session.canUndo());
         toolbar.setActionEnabled(ToolbarPane.Action.REDO, session.canRedo());
     }
+
+    /**
+     * Shows or hides the hint explanation banner.
+     *
+     * @param show {@code true} to display the banner
+     */
     public void showHintBanner(boolean show) {
-        hintBanner.setVisible(show); hintBanner.setManaged(show);
+        hintBanner.setVisible(show);
+        hintBanner.setManaged(show);
     }
+
+    /**
+     * Switches artwork layout between Normal and CP themes using the default palette for that family.
+     *
+     * @param value target visual artwork family
+     */
     public void setUiTheme(UiTheme value) {
-        theme = java.util.Objects.requireNonNull(value);
+        Objects.requireNonNull(value, "UiTheme must not be null");
+        ThemeAppearanceState derived = value == UiTheme.CP
+            ? appearanceState.withMode(gui.theme.ThemeModeOption.CP_CHULA)
+            : appearanceState.withMode(gui.theme.ThemeModeOption.LIGHT);
+        applyAppearance(derived);
+    }
+
+    /**
+     * Applies a full {@link ThemeAppearanceState} including palette, artwork family, and custom images.
+     *
+     * @param state active appearance state
+     */
+    public void applyAppearance(ThemeAppearanceState state) {
+        this.appearanceState = Objects.requireNonNull(state, "state must not be null");
+        this.theme = state.getUiTheme();
         boolean cp = theme == UiTheme.CP;
-        onThemeChanged(UiStyles.palette(theme));
-        presentation.setUiTheme(theme); numberPad.setUiTheme(theme); statusBar.setUiTheme(theme);
-        background.setVisible(cp); veil.setVisible(cp); footer.setVisible(cp);
-        place(statusBar, 0, 0, 1440, 114);
+        boolean hasCustomBg = state.getCustomBackgroundImage() != null;
+
+        onThemeChanged(state.getPalette());
+        presentation.setUiTheme(theme);
+        presentation.setCustomBoardImage(state.getCustomBoardImage());
+        numberPad.setUiTheme(theme);
+        statusBar.setUiTheme(theme);
+
+        background.setVisible(cp);
+        if (hasCustomBg) {
+            applyCoverImage(customBackground, state.getCustomBackgroundImage());
+            customBackground.setVisible(true);
+            veil.setStyle(state.isDarkSurface()
+                ? "-fx-background-color: rgba(28,22,18,0.68);"
+                : "-fx-background-color: rgba(245,240,231,0.74);");
+            veil.setVisible(true);
+        } else {
+            customBackground.setVisible(false);
+            veil.setStyle("-fx-background-color: linear-gradient(to right, "
+                + "rgba(245,240,231,0.96) 0%, rgba(245,240,231,0.92) 48%, "
+                + "rgba(245,240,231,0.82) 100%);");
+            veil.setVisible(cp);
+        }
+
+        footer.setVisible(cp);
+        place(statusBar, 0, 0, DESIGN_WIDTH, 114);
         place(presentation, cp ? 105 : 106, cp ? 124 : 220, cp ? 680 : 675, cp ? 776 : 675);
         place(toolbar, 954, 220, 365, 240);
-        place(numberPad, cp ? 908.999 : 926, cp ? 454.873 : 505, cp ? 418.002 : 390, cp ? 446.253 : 390);
+        place(numberPad, cp ? 908.999 : 926, cp ? 454.873 : 505,
+            cp ? 418.002 : 390, cp ? 446.253 : 390);
         place(footer, 114, 933, 1226, 67);
         place(hintBanner, 820, 118, 560, 100);
+        themePopup.syncFromState(state);
     }
+
+    /**
+     * Propagates {@link ThemePalette} changes to all play-screen subcomponents.
+     *
+     * @param palette active theme palette
+     */
     @Override
     public void onThemeChanged(ThemePalette palette) {
-        board.onThemeChanged(palette); numberPad.onThemeChanged(palette);
-        toolbar.onThemeChanged(palette); statusBar.onThemeChanged(palette);
+        board.onThemeChanged(palette);
+        numberPad.onThemeChanged(palette);
+        toolbar.onThemeChanged(palette);
+        statusBar.onThemeChanged(palette);
         hintBanner.onThemeChanged(palette);
-        canvas.setStyle("-fx-background-color: " + palette.getColor(logic.theme.ThemeColorRole.BACKGROUND) + ";");
+        String bgHex = palette.getColor(ThemeColorRole.BACKGROUND);
+        canvas.setStyle("-fx-background-color: " + bgHex + ";");
+        setStyle("-fx-background-color: " + bgHex + ";");
     }
+
+    private void applyCoverImage(ImageView target, Image source) {
+        if (source == null) {
+            return;
+        }
+        target.setImage(source);
+        double imageWidth = source.getWidth();
+        double imageHeight = source.getHeight();
+        if ((imageWidth > 0) && (imageHeight > 0)) {
+            double coverScale = Math.max(DESIGN_WIDTH / imageWidth, DESIGN_HEIGHT / imageHeight);
+            double cropWidth = DESIGN_WIDTH / coverScale;
+            double cropHeight = DESIGN_HEIGHT / coverScale;
+            target.setViewport(new Rectangle2D(
+                (imageWidth - cropWidth) / 2.0,
+                (imageHeight - cropHeight) / 2.0,
+                cropWidth,
+                cropHeight
+            ));
+        }
+        target.setFitWidth(DESIGN_WIDTH);
+        target.setFitHeight(DESIGN_HEIGHT);
+        target.setPreserveRatio(false);
+    }
+
     private void place(Region node, double x, double y, double width, double height) {
-        node.setManaged(false); node.resizeRelocate(x, y, width, height);
+        node.setManaged(false);
+        node.resizeRelocate(x, y, width, height);
     }
+
     private void fit() {
-        double factor = Math.min(getWidth() / 1440.0, getHeight() / 1024.0);
-        if (factor > 0) { scaled.setScaleX(factor); scaled.setScaleY(factor); }
+        double factor = Math.min(getWidth() / DESIGN_WIDTH, getHeight() / DESIGN_HEIGHT);
+        if (factor > 0) {
+            scaled.setScaleX(factor);
+            scaled.setScaleY(factor);
+        }
     }
 }

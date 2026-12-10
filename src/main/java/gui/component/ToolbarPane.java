@@ -1,27 +1,38 @@
+/*
+ * Game action and input mode toolbar matching the Figma 2x2 feature controls.
+ */
 package gui.component;
 
-import java.util.EnumMap;
 import gui.theme.UiStyles;
-import javafx.geometry.Pos;
-import javafx.scene.control.ContentDisplay;
-import javafx.scene.control.Label;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.StackPane;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.function.Consumer;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.effect.ColorAdjust;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import logic.game.InputMode;
 import logic.theme.ThemeColorRole;
 import logic.theme.ThemeListener;
 import logic.theme.ThemePalette;
 
-/** Game tool controls; the controller executes commands. Use on the FX thread. */
+/**
+ * Game tool controls; the controller executes commands. Use on the FX thread.
+ */
 public class ToolbarPane extends VBox implements ThemeListener {
-    /** Commands emitted to the controller. PAUSE toggles pause/resume there. */
+
+    /**
+     * Commands emitted to the controller. {@code PAUSE} toggles pause/resume there.
+     */
     public enum Action {
         /** Undo the latest edit. */
         UNDO,
@@ -42,13 +53,14 @@ public class ToolbarPane extends VBox implements ThemeListener {
     private final Map<Action, Button> actionButtons = new EnumMap<>(Action.class);
     private final FlowPane supplemental = new FlowPane(SPACING, SPACING);
     private final ToggleGroup modeGroup = new ToggleGroup();
-    private ThemePalette palette;
     private final Label noteBadge = new Label("OFF");
+    private ThemePalette palette;
     private Consumer<InputMode> onModeChanged;
     private Consumer<Action> onAction;
 
     /**
      * Creates controls with Pen selected; Undo, Redo and Apply Hint start disabled.
+     *
      * @param initialPalette initial theme
      * @throws IllegalArgumentException if the palette is null
      */
@@ -64,15 +76,24 @@ public class ToolbarPane extends VBox implements ThemeListener {
         for (Action action : Action.values()) {
             addAction(actions, action);
         }
-        modes.getChildren().clear(); actions.getChildren().clear();
-        GridPane primary = new GridPane(); primary.setHgap(32.5); primary.setVgap(0);
+        modes.getChildren().clear();
+        actions.getChildren().clear();
+
+        GridPane primary = new GridPane();
+        primary.setHgap(32.5);
+        primary.setVgap(0);
         primary.add(actionButtons.get(Action.UNDO), 0, 0);
         primary.add(actionButtons.get(Action.HINT), 1, 0);
         primary.add(modeButtons.get(InputMode.NOTE), 0, 1);
         primary.add(modeButtons.get(InputMode.ERASE), 1, 1);
-        actions.getChildren().addAll(modeButtons.get(InputMode.PEN), actionButtons.get(Action.REDO),
-            actionButtons.get(Action.APPLY_HINT), actionButtons.get(Action.PAUSE),
-            actionButtons.get(Action.RESTART));
+
+        actions.getChildren().addAll(
+            modeButtons.get(InputMode.PEN),
+            actionButtons.get(Action.REDO),
+            actionButtons.get(Action.APPLY_HINT),
+            actionButtons.get(Action.PAUSE),
+            actionButtons.get(Action.RESTART)
+        );
         getChildren().addAll(primary, actions);
         modeGroup.selectToggle(modeButtons.get(InputMode.PEN));
         setActionEnabled(Action.UNDO, false);
@@ -81,18 +102,27 @@ public class ToolbarPane extends VBox implements ThemeListener {
         onThemeChanged(initialPalette);
     }
 
-    /** @param handler mode-selection callback, or null to remove it */
+    /**
+     * Sets the mode-selection callback invoked when Pen, Notes, or Erase is toggled.
+     *
+     * @param handler mode-selection callback, or null to remove it
+     */
     public void setOnModeChanged(Consumer<InputMode> handler) {
         onModeChanged = handler;
     }
 
-    /** @param handler command callback, or null to remove it */
+    /**
+     * Sets the command callback invoked when an action button is clicked.
+     *
+     * @param handler command callback, or null to remove it
+     */
     public void setOnAction(Consumer<Action> handler) {
         onAction = handler;
     }
 
     /**
      * Synchronizes selection from game state without emitting a callback.
+     *
      * @param mode current mode
      * @throws IllegalArgumentException if mode is null
      */
@@ -106,7 +136,8 @@ public class ToolbarPane extends VBox implements ThemeListener {
 
     /**
      * Sets command availability, such as Undo history or an available hint.
-     * @param action command to update
+     *
+     * @param action  command to update
      * @param enabled whether it can be used
      * @throws IllegalArgumentException if action is null
      */
@@ -117,14 +148,20 @@ public class ToolbarPane extends VBox implements ThemeListener {
         actionButtons.get(action).setDisable(!enabled);
     }
 
-    /** @param enabled whether Pen/Notes/Erase mode selection is available */
+    /**
+     * Enables or disables Pen/Notes/Erase mode toggles.
+     *
+     * @param enabled whether Pen/Notes/Erase mode selection is available
+     */
     public void setModeSelectionEnabled(boolean enabled) {
         for (ToggleButton button : modeButtons.values()) {
             button.setDisable(!enabled);
         }
     }
 
-    /** Updates only the label; the controller manages pause and input availability.
+    /**
+     * Updates only the pause label; the controller manages pause and input availability.
+     *
      * @param paused whether the game is paused
      */
     public void setPaused(boolean paused) {
@@ -132,6 +169,8 @@ public class ToolbarPane extends VBox implements ThemeListener {
     }
 
     /**
+     * Applies the active theme palette to toolbar icons and buttons.
+     *
      * @param newPalette active theme
      * @throws IllegalArgumentException if the palette is null
      */
@@ -144,12 +183,35 @@ public class ToolbarPane extends VBox implements ThemeListener {
         applyStyles();
     }
 
+    /**
+     * Detaches supplemental commands for custom placement by the owning screen.
+     *
+     * @return the detached supplemental {@link FlowPane}
+     */
+    public FlowPane takeSupplementalControls() {
+        getChildren().remove(supplemental);
+        return supplemental;
+    }
+
+    /**
+     * Hides duplicate Pause control when the screen uses the header Pause button.
+     *
+     * @param used {@code true} when the header already hosts a Pause control
+     */
+    public void setHeaderPauseUsed(boolean used) {
+        Button button = actionButtons.get(Action.PAUSE);
+        button.setVisible(!used);
+        button.setManaged(!used);
+    }
+
     private void addMode(FlowPane pane, InputMode mode, String text) {
         ToggleButton button = new ToggleButton(text);
         button.setToggleGroup(modeGroup);
         button.setMinHeight(40.0);
         button.setOnAction(event -> {
-            InputMode chosen = (mode == InputMode.NOTE && !button.isSelected()) ? InputMode.PEN : mode;
+            InputMode chosen = ((mode == InputMode.NOTE) && !button.isSelected())
+                ? InputMode.PEN
+                : mode;
             setInputMode(chosen);
             if (onModeChanged != null) {
                 onModeChanged.accept(chosen);
@@ -178,48 +240,67 @@ public class ToolbarPane extends VBox implements ThemeListener {
         pane.getChildren().add(button);
     }
 
-    /** Detaches supplemental commands for placement by the screen. */
-    public FlowPane takeSupplementalControls() {
-        getChildren().remove(supplemental); return supplemental;
-    }
-    /** Hide duplicate Pause when the screen uses the header Pause control. */
-    public void setHeaderPauseUsed(boolean used) {
-        Button button = actionButtons.get(Action.PAUSE);
-        button.setVisible(!used); button.setManaged(!used);
-    }
-
     private void applyStyles() {
+        boolean dark = UiStyles.isDarkHex(palette.getColor(ThemeColorRole.BACKGROUND));
         for (ToggleButton button : modeButtons.values()) {
             button.setStyle(buttonStyle(button.isSelected()));
         }
         for (Button button : actionButtons.values()) {
             button.setStyle(buttonStyle(false));
         }
-        decorate(actionButtons.get(Action.UNDO), "undo", "Undo");
-        decorate(actionButtons.get(Action.HINT), "hint", "Hint");
-        decorate(modeButtons.get(InputMode.ERASE), "erase", "Erase");
+        decorate(actionButtons.get(Action.UNDO), "undo", "Undo", dark, false);
+        decorate(actionButtons.get(Action.HINT), "hint", "Hint", dark, false);
+        ToggleButton eraseButton = modeButtons.get(InputMode.ERASE);
+        decorate(eraseButton, "erase", "Erase", dark, eraseButton.isSelected());
+
         ToggleButton pencil = modeButtons.get(InputMode.NOTE);
-        decorate(pencil, "pencil", "Pencil");
-        StackPane icon = new StackPane(UiStyles.image("pencil", 60, 60));
+        decorate(pencil, "pencil", "Pencil", dark, pencil.isSelected());
+        ImageView pencilIcon = UiStyles.image("pencil", 60, 60);
+        if (dark) {
+            ColorAdjust lighten = new ColorAdjust();
+            lighten.setBrightness(0.85);
+            pencilIcon.setEffect(lighten);
+        }
+        StackPane icon = new StackPane(pencilIcon);
         noteBadge.setText(pencil.isSelected() ? "ON" : "OFF");
         noteBadge.setStyle("-fx-font-family: 'Inter'; -fx-font-size: 10px; -fx-text-fill: white; "
-            + "-fx-background-color: #72785D; -fx-background-radius: 11; -fx-padding: 1 4;");
+            + "-fx-background-color: " + (pencil.isSelected()
+                ? palette.getColor(ThemeColorRole.ACCENT)
+                : "#72785D")
+            + "; -fx-background-radius: 11; -fx-padding: 1 4;");
         StackPane.setAlignment(noteBadge, Pos.BOTTOM_RIGHT);
-        icon.getChildren().add(noteBadge); pencil.setGraphic(icon);
+        icon.getChildren().add(noteBadge);
+        pencil.setGraphic(icon);
     }
 
-    private void decorate(javafx.scene.control.ButtonBase button, String asset, String text) {
-        button.setText(text); button.setGraphic(UiStyles.image(asset, 60, 60));
-        button.setContentDisplay(ContentDisplay.TOP); button.setGraphicTextGap(13.3);
+    private void decorate(
+            ButtonBase button,
+            String asset,
+            String text,
+            boolean dark,
+            boolean active) {
+        button.setText(text);
+        ImageView icon = UiStyles.image(asset, 60, 60);
+        if (dark) {
+            ColorAdjust lighten = new ColorAdjust();
+            lighten.setBrightness(0.85);
+            icon.setEffect(lighten);
+        }
+        button.setGraphic(icon);
+        button.setContentDisplay(ContentDisplay.TOP);
+        button.setGraphicTextGap(13.3);
         button.setPrefSize(150.2, 113.5);
-        button.setStyle("-fx-background-color: transparent; -fx-padding: 0; "
-            + "-fx-font-family: 'Inter'; -fx-font-size: 18.36px; -fx-text-fill: #141414;");
+        button.setStyle("-fx-background-color: "
+            + (active ? palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT) : "transparent")
+            + "; -fx-background-radius: 16; -fx-padding: 6; -fx-cursor: hand; "
+            + "-fx-font-family: 'Inter'; -fx-font-size: 18.36px; -fx-text-fill: "
+            + palette.getColor(ThemeColorRole.TEXT_PRIMARY) + ";");
     }
 
     private String buttonStyle(boolean selected) {
         return "-fx-font-family: 'Manrope'; -fx-font-size: 13px; -fx-background-color: "
             + (selected ? palette.getColor(ThemeColorRole.CELL_SELECTED) : "transparent")
             + "; -fx-text-fill: " + palette.getColor(ThemeColorRole.TEXT_PRIMARY)
-            + "; -fx-background-radius: 10; -fx-padding: 6 10;";
+            + "; -fx-background-radius: 10; -fx-padding: 6 10; -fx-cursor: hand;";
     }
 }

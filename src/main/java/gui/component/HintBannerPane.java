@@ -1,3 +1,6 @@
+/*
+ * Displays hint strategy, action, and reasoning without mutating game state.
+ */
 package gui.component;
 
 import java.util.HashSet;
@@ -13,7 +16,9 @@ import logic.theme.ThemeColorRole;
 import logic.theme.ThemeListener;
 import logic.theme.ThemePalette;
 
-/** Displays a hint and its reasoning without applying changes to the game. */
+/**
+ * Displays a hint and its reasoning without applying changes to the game.
+ */
 public class HintBannerPane extends VBox implements ThemeListener {
     private static final double SPACING = 8.0;
     private static final double PADDING = 14.0;
@@ -25,6 +30,7 @@ public class HintBannerPane extends VBox implements ThemeListener {
 
     /**
      * Creates a hint panel. Use this component on the JavaFX Application Thread.
+     *
      * @param initialPalette initial theme
      * @throws IllegalArgumentException if the palette is null
      */
@@ -46,6 +52,7 @@ public class HintBannerPane extends VBox implements ThemeListener {
 
     /**
      * Displays a placement or candidate-elimination hint.
+     *
      * @param hint the hint to display, or null to clear
      */
     public void showHint(HintStep hint) {
@@ -61,13 +68,16 @@ public class HintBannerPane extends VBox implements ThemeListener {
         explanationLabel.setText(hint.getExplanation());
     }
 
-    /** Clears the hint, such as after an edit or when starting another puzzle. */
+    /**
+     * Clears the hint, such as after an edit or when starting another puzzle.
+     */
     public void clearHint() {
         showMessage("Press Hint to see a suggestion.");
     }
 
     /**
      * Displays informational text and clears any previous hint/highlight data.
+     *
      * @param message information to display, such as no available hint
      * @throws IllegalArgumentException if the message is null
      */
@@ -83,13 +93,18 @@ public class HintBannerPane extends VBox implements ThemeListener {
         explanationLabel.setText(message);
     }
 
-    /** @return the displayed hint, or null when showing an informational message */
+    /**
+     * Returns the currently displayed hint step.
+     *
+     * @return the displayed hint, or null when showing an informational message
+     */
     public HintStep getCurrentHint() {
         return currentHint;
     }
 
     /**
      * Includes supporting cells, placement target, and elimination targets.
+     *
      * @return immutable highlight coordinates, empty when there is no hint
      */
     public Set<BoardPosition> getHighlightedPositions() {
@@ -105,6 +120,8 @@ public class HintBannerPane extends VBox implements ThemeListener {
     }
 
     /**
+     * Applies the active theme palette to the banner surface and labels.
+     *
      * @param newPalette active theme
      * @throws IllegalArgumentException if the palette is null
      */
@@ -117,10 +134,10 @@ public class HintBannerPane extends VBox implements ThemeListener {
         setStyle("-fx-background-color: " + palette.getColor(ThemeColorRole.SURFACE)
                 + "; -fx-border-color: " + palette.getColor(ThemeColorRole.ACCENT)
                 + "; -fx-background-radius: 12; -fx-border-radius: 12;");
-        strategyLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: "
-                + palette.getColor(ThemeColorRole.ACCENT) + ";");
-        actionLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: "
-                + palette.getColor(ThemeColorRole.TEXT_PRIMARY) + ";");
+        strategyLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 18px; -fx-font-weight: bold;"
+                + " -fx-text-fill: " + palette.getColor(ThemeColorRole.ACCENT) + ";");
+        actionLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 14px; -fx-font-weight: bold;"
+                + " -fx-text-fill: " + palette.getColor(ThemeColorRole.TEXT_PRIMARY) + ";");
         explanationLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 14px; -fx-text-fill: "
                 + palette.getColor(ThemeColorRole.TEXT_PRIMARY) + ";");
     }

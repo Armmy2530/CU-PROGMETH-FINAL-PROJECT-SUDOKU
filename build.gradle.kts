@@ -114,4 +114,10 @@ tasks.register<JavaExec>("runUiPreview") {
     description = "Opens the normal and CP Sudoku UI preview"
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("application.UiPreview")
+    doFirst {
+        jvmArgs(
+            "--module-path", configurations.runtimeClasspath.get().asPath,
+            "--add-modules", javafx.modules.joinToString(","),
+        )
+    }
 }
