@@ -21,12 +21,7 @@ public enum Difficulty {
     /**
      * Challenging difficulty requiring deeper candidate elimination.
      */
-    HARD("Hard", 28, 3),
-
-    /**
-     * Expert difficulty with minimal clues.
-     */
-    EVIL("Evil", 24, 3);
+    HARD("Hard", 28, 3);
 
     private final String displayName;
     private final int targetClues;

@@ -107,3 +107,35 @@ tasks.javadoc {
     javadocOptions.addBooleanOption("html5", true)
     javadocOptions.addStringOption("Xdoclint:all", "-quiet")
 }
+
+// Opens the normal and CP Figma layouts.
+tasks.register<JavaExec>("runUiPreview") {
+    group = "application"
+    description = "Opens the normal and CP Sudoku UI preview"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("application.UiPreview")
+    doFirst {
+        jvmArgs(
+            "--module-path", configurations.runtimeClasspath.get().asPath,
+            "--add-modules", javafx.modules.joinToString(","),
+        )
+    }
+}
+
+// Opens the interactive Demo & Cheat Showcase runner for instant testing of all features and animations.
+tasks.register<JavaExec>("runDemo") {
+    group = "application"
+    description = "Opens CP Sudoku with a Demo/Cheat toolbar to trigger every screen, theme, and animation"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("application.DemoShowcase")
+    doFirst {
+        jvmArgs(
+            "--module-path", configurations.runtimeClasspath.get().asPath,
+            "--add-modules", javafx.modules.joinToString(","),
+        )
+        val captureDir = project.findProperty("captureDir") as String?
+        if (!captureDir.isNullOrBlank()) {
+            args("--capture-dir=$captureDir")
+        }
+    }
+}

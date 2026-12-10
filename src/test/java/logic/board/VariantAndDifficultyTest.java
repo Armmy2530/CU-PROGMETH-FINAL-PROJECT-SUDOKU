@@ -30,9 +30,9 @@ class VariantAndDifficultyTest {
 
     @Test
     void testDifficultyPresetsOrdering() {
+        assertEquals(3, Difficulty.values().length);
         assertTrue(Difficulty.EASY.getTargetClues() > Difficulty.MEDIUM.getTargetClues());
         assertTrue(Difficulty.MEDIUM.getTargetClues() > Difficulty.HARD.getTargetClues());
-        assertTrue(Difficulty.HARD.getTargetClues() > Difficulty.EVIL.getTargetClues());
         assertEquals(3, Difficulty.MEDIUM.getDefaultMistakeLimit());
     }
 

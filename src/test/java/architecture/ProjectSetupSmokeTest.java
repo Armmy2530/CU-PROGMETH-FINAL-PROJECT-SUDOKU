@@ -1,5 +1,5 @@
 /*
- * Phase 0 smoke and architectural boundary verification tests.
+ * Architectural boundary and application entry point verification tests.
  */
 package architecture;
 
@@ -13,21 +13,21 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 import javafx.application.Application;
-import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.StackPane;
+import logic.game.GameStateListener;
 import logic.theme.ThemeListener;
 import org.junit.jupiter.api.Test;
 
 /**
- * Verifies the baseline project setup and ADR-0002 architectural boundaries.
+ * Verifies the application entry point, GUI shell contracts, and ADR-0002 architectural
+ * boundary ensuring {@code logic.*} never imports {@code javafx.*}.
  */
 class ProjectSetupSmokeTest {
 
     private static final String MAIN_CLASS_NAME = "application.Main";
-    private static final String MOCK_MAIN_SCREEN_CLASS_NAME = "gui.view.MainScreenView";
+    private static final String APP_SHELL_CLASS_NAME = "gui.view.AppShell";
+    private static final String PLAY_VIEW_CLASS_NAME = "gui.view.SudokuPlayView";
     private static final Path LOGIC_SOURCE_ROOT = Path.of("src", "main", "java", "logic");
-    private static final Path MOCK_MAIN_SCREEN_SOURCE = Path.of(
-        "src", "main", "java", "gui", "view", "MainScreenView.java"
-    );
 
     @Test
     void testMainEntryPointIsLoadable() throws ClassNotFoundException {
@@ -51,7 +51,7 @@ class ProjectSetupSmokeTest {
             javaFiles = walk.filter(path -> path.toString().endsWith(".java")).toList();
         }
 
-        assertFalse(javaFiles.isEmpty(), "Expected logic package skeleton files to exist");
+        assertFalse(javaFiles.isEmpty(), "Expected logic package source files to exist");
 
         for (Path javaFile : javaFiles) {
             String source = Files.readString(javaFile);
@@ -63,25 +63,21 @@ class ProjectSetupSmokeTest {
     }
 
     @Test
-    void testMockMainScreenHasNoButtonsOrInteractiveControls()
-        throws ClassNotFoundException, IOException {
-        Class<?> viewClass = Class.forName(MOCK_MAIN_SCREEN_CLASS_NAME);
+    void testAppShellAndPlayViewImplementLogicObserverContracts() throws ClassNotFoundException {
+        Class<?> shellClass = Class.forName(APP_SHELL_CLASS_NAME);
         assertTrue(
-            BorderPane.class.isAssignableFrom(viewClass),
-            "gui.view.MainScreenView must extend javafx.scene.layout.BorderPane"
+            StackPane.class.isAssignableFrom(shellClass),
+            "gui.view.AppShell must extend javafx.scene.layout.StackPane"
         );
         assertTrue(
-            ThemeListener.class.isAssignableFrom(viewClass),
-            "gui.view.MainScreenView must implement logic.theme.ThemeListener"
+            GameStateListener.class.isAssignableFrom(shellClass),
+            "gui.view.AppShell must implement logic.game.GameStateListener"
         );
 
-        String source = Files.readString(MOCK_MAIN_SCREEN_SOURCE);
-        assertFalse(source.contains("javafx.scene.control.Button"));
-        assertFalse(source.contains("javafx.scene.control.ToggleButton"));
-        assertFalse(source.contains("javafx.scene.control.MenuBar"));
-        assertFalse(source.contains("javafx.scene.control.TextField"));
-        assertFalse(source.contains("javafx.scene.control.ComboBox"));
-        assertFalse(source.contains("setOnAction"));
-        assertFalse(source.contains("setOnMouseClicked"));
+        Class<?> playViewClass = Class.forName(PLAY_VIEW_CLASS_NAME);
+        assertTrue(
+            ThemeListener.class.isAssignableFrom(playViewClass),
+            "gui.view.SudokuPlayView must implement logic.theme.ThemeListener"
+        );
     }
 }
