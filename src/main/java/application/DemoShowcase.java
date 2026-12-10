@@ -9,6 +9,7 @@ import gui.theme.ThemeAppearanceState;
 import gui.theme.ThemeModeOption;
 import gui.theme.ThemePreferencesStore;
 import gui.theme.UiStyles;
+import gui.theme.UiTheme;
 import gui.view.AppShell;
 import gui.view.SudokuPlayView;
 import java.awt.image.BufferedImage;
@@ -383,14 +384,17 @@ public class DemoShowcase extends Application {
     private void cheatLoseOverlay() {
         ensurePlayActive();
         SudokuPlayView view = shell.getPlayView();
+        ThemeAppearanceState appearance = shell.getAppearanceState();
         view.getGameOverlay().showOverlay(
             GameOverlayPane.OverlayKind.LOST,
             215L,
             shell.getSession().getDifficulty(),
             shell.getSession().getBoard().getVariantType(),
-            shell.getAppearanceState()
+            appearance
         );
-        shell.getSoundManager().play(SoundEffect.LOSE);
+        shell.getSoundManager().play(appearance.getUiTheme() == UiTheme.CP
+            ? SoundEffect.LOSE_CP
+            : SoundEffect.LOSE);
     }
 
     private void openDemoCreator() {

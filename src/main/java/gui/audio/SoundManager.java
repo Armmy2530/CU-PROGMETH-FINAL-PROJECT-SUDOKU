@@ -41,9 +41,44 @@ public class SoundManager {
         AudioClip clip = loadClip(effect);
         if (clip != null) {
             try {
+                if (effect == SoundEffect.LOSE_CP) {
+                    clip.stop();
+                }
                 clip.play(volume);
             } catch (RuntimeException ignored) {
                 // Ignore playback failures in headless CI or audio-less environments.
+            }
+        }
+    }
+
+    /**
+     * Stops {@code effect} if it is currently playing.
+     *
+     * @param effect sound cue to stop
+     */
+    public void stop(SoundEffect effect) {
+        Objects.requireNonNull(effect, "SoundEffect must not be null");
+        AudioClip clip = clipCache.get(effect);
+        if (clip != null) {
+            try {
+                clip.stop();
+            } catch (RuntimeException ignored) {
+                // Ignore stop failures in headless CI or audio-less environments.
+            }
+        }
+    }
+
+    /**
+     * Stops every cached audio clip that may currently be playing.
+     */
+    public void stopAll() {
+        for (AudioClip clip : clipCache.values()) {
+            if (clip != null) {
+                try {
+                    clip.stop();
+                } catch (RuntimeException ignored) {
+                    // Ignore stop failures in headless CI or audio-less environments.
+                }
             }
         }
     }
@@ -64,6 +99,9 @@ public class SoundManager {
      */
     public void setMuted(boolean muted) {
         this.muted = muted;
+        if (muted) {
+            stopAll();
+        }
     }
 
     /**
@@ -72,7 +110,7 @@ public class SoundManager {
      * @return new value of {@link #isMuted()}
      */
     public boolean toggleMuted() {
-        this.muted = !this.muted;
+        setMuted(!this.muted);
         return this.muted;
     }
 
