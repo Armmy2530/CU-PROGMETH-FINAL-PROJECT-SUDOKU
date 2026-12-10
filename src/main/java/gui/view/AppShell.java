@@ -1,5 +1,5 @@
 /*
- * Root application shell routing between HomeView and SudokuPlayView with shared theme state.
+ * Root application shell routing HomeView, SudokuPlayView, and BoardCreatorView with persistence.
  */
 package gui.view;
 
@@ -7,60 +7,103 @@ import gui.animation.UnitCompletionTracker;
 import gui.audio.SoundEffect;
 import gui.audio.SoundManager;
 import gui.component.ToolbarPane;
+import gui.controller.KeyboardShortcutHandler;
+import gui.controller.KeyboardShortcutHandler.ShortcutAction;
 import gui.theme.ThemeAppearanceState;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
-import java.util.function.LongConsumer;
 import javafx.application.Platform;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
+import logic.board.AbstractSudokuBoard;
 import logic.board.BoardPosition;
 import logic.board.ConstraintGroup;
 import logic.board.Difficulty;
 import logic.board.VariantType;
 import logic.game.GameSession;
+import logic.game.GameStateListener;
 import logic.game.GameStatus;
 import logic.game.InputMode;
+import logic.persistence.FileGameStorage;
+import logic.persistence.GameSnapshot;
+import logic.persistence.StorageException;
+import logic.solver.HintStep;
 import logic.theme.ThemeManager;
 
 /**
- * Coordinates navigation between {@link HomeView} and {@link SudokuPlayView}, synchronizing
- * {@link ThemeManager} palettes, {@link ThemeAppearanceState}, unit-completion animations,
- * modal overlays (Paused/Won/Lost), and {@link GameSession} playback.
+ * Coordinates navigation across {@link HomeView}, {@link SudokuPlayView}, and
+ * {@link BoardCreatorView}, synchronizing {@link ThemeManager}, {@link ThemeAppearanceState},
+ * {@link SoundManager}, {@link FileGameStorage} autosave/resume, {@link GameStateListener}
+ * callbacks on the JavaFX thread, and {@link KeyboardShortcutHandler}.
  */
-public class AppShell extends StackPane {
+public class AppShell extends StackPane implements GameStateListener {
 
     private final ThemeManager themeManager;
     private final GameSession session;
+    private final FileGameStorage storage;
+    private final Path autosavePath;
     private final SoundManager soundManager = new SoundManager();
     private final UnitCompletionTracker completionTracker = new UnitCompletionTracker();
     private final HomeView homeView;
+
     private SudokuPlayView playView;
+    private BoardCreatorView creatorView;
     private ThemeAppearanceState appearanceState;
     private VariantType activeVariant = VariantType.STANDARD;
     private Difficulty activeDifficulty = Difficulty.EASY;
-    private final LongConsumer timerTickListener;
 
     /**
-     * Creates a new {@code AppShell} initialized on the Home screen with the default Light theme.
+     * Creates a new {@code AppShell} using the default {@code ~/.sudoku-studio/autosave.sudoku} path.
      */
     public AppShell() {
+        this(defaultAutosavePath());
+    }
+
+    /**
+     * Creates a new {@code AppShell} with an explicit autosave file path.
+     *
+     * @param autosavePath file path used for automatic session persistence
+     */
+    public AppShell(Path autosavePath) {
         this.themeManager = new ThemeManager();
         this.session = new GameSession();
+        this.storage = new FileGameStorage();
+        this.autosavePath = Objects.requireNonNull(autosavePath, "autosavePath must not be null");
         this.appearanceState = ThemeAppearanceState.defaultLight();
+
         this.themeManager.applyPalette(appearanceState.getPalette());
+        this.session.configureAutosave(storage, this.autosavePath);
+        this.session.addListener(this);
 
         this.homeView = new HomeView(appearanceState);
         this.homeView.setOnAppearanceChanged(this::applyAppearance);
         this.homeView.setOnStartGame(this::startNewGame);
+        this.homeView.setOnContinueSaved(this::continueSavedGame);
+        this.homeView.setOnOpenBoardCreator(this::openBoardCreator);
+        this.homeView.setSavedGameAvailable(hasResumableAutosave());
 
-        this.timerTickListener = seconds -> Platform.runLater(() -> {
-            if (playView != null) {
-                playView.getStatusBar().setElapsedSeconds(seconds);
+        sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene != null) {
+                newScene.addEventFilter(KeyEvent.KEY_PRESSED, this::handleSceneKeyPressed);
             }
         });
-        this.session.getTimer().addTickListener(timerTickListener);
 
         getChildren().setAll(homeView);
+    }
+
+    /**
+     * Returns the default user-home autosave path ({@code ~/.sudoku-studio/autosave.sudoku}).
+     *
+     * @return default autosave path
+     */
+    public static Path defaultAutosavePath() {
+        String userHome = System.getProperty("user.home", ".");
+        return Path.of(userHome, ".sudoku-studio", "autosave.sudoku");
     }
 
     /**
@@ -118,6 +161,25 @@ public class AppShell extends StackPane {
     }
 
     /**
+     * Checks whether an in-progress ({@code PLAYING} or {@code PAUSED}) autosaved game exists.
+     *
+     * @return {@code true} if a resumable autosave file is available
+     */
+    public boolean hasResumableAutosave() {
+        if (!Files.isRegularFile(autosavePath)) {
+            return false;
+        }
+        try {
+            GameSnapshot snapshot = storage.loadGame(autosavePath);
+            String statusName = snapshot.getStatusName();
+            return GameStatus.PLAYING.name().equals(statusName)
+                || GameStatus.PAUSED.name().equals(statusName);
+        } catch (StorageException | IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    /**
      * Starts a fresh puzzle of the requested {@code variant} and {@code difficulty} and navigates
      * to {@link SudokuPlayView}.
      *
@@ -129,18 +191,49 @@ public class AppShell extends StackPane {
         this.activeDifficulty = difficulty;
         homeView.setThemePopupOpen(false);
         session.startNewGame(variant, difficulty);
-        completionTracker.reset(session.getBoard());
-        if (playView == null) {
-            playView = createPlayView();
-        } else {
-            playView.getBoardPane().setBoard(session.getBoard());
-            playView.getHintBanner().clearHint();
-            playView.showHintBanner(false);
-            playView.applyAppearance(appearanceState);
-            playView.refresh(session);
+        enterActivePlayView();
+    }
+
+    /**
+     * Restores the previously autosaved game and enters {@link SudokuPlayView}.
+     */
+    public void continueSavedGame() {
+        if (!hasResumableAutosave()) {
+            homeView.setSavedGameAvailable(false);
+            return;
         }
-        playView.syncOverlayForSession(session);
-        getChildren().setAll(playView);
+        try {
+            session.loadFrom(storage, autosavePath);
+            if (session.getStatus() == GameStatus.PAUSED) {
+                session.resume();
+            }
+            this.activeVariant = session.getBoard().getVariantType();
+            this.activeDifficulty = session.getDifficulty();
+            homeView.setThemePopupOpen(false);
+            enterActivePlayView();
+        } catch (StorageException ex) {
+            homeView.setSavedGameAvailable(false);
+        }
+    }
+
+    /**
+     * Opens the {@link BoardCreatorView} screen for authoring custom puzzles.
+     */
+    public void openBoardCreator() {
+        homeView.setThemePopupOpen(false);
+        if (creatorView == null) {
+            creatorView = new BoardCreatorView(session, storage, appearanceState);
+            creatorView.setOnBackHome(this::showHome);
+            creatorView.setOnPlayBoard(difficulty -> {
+                this.activeVariant = session.getBoard().getVariantType();
+                this.activeDifficulty = difficulty;
+                enterActivePlayView();
+            });
+        } else {
+            creatorView.resetCreator(homeView.getSelectedVariant());
+            creatorView.applyAppearance(appearanceState);
+        }
+        getChildren().setAll(creatorView);
     }
 
     /**
@@ -155,13 +248,13 @@ public class AppShell extends StackPane {
             playView.getGameOverlay().hideOverlay();
             playView.getBoardPane().setPausedMask(false);
         }
+        homeView.setSavedGameAvailable(hasResumableAutosave());
         homeView.applyAppearance(appearanceState);
         getChildren().setAll(homeView);
     }
 
     /**
-     * Applies a new {@link ThemeAppearanceState} to {@link ThemeManager}, {@link HomeView},
-     * and {@link SudokuPlayView}.
+     * Applies a new {@link ThemeAppearanceState} to {@link ThemeManager} and all screens.
      *
      * @param nextState updated appearance state
      */
@@ -172,47 +265,92 @@ public class AppShell extends StackPane {
         if (playView != null) {
             playView.applyAppearance(nextState);
         }
+        if (creatorView != null) {
+            creatorView.applyAppearance(nextState);
+        }
     }
 
     /**
-     * Releases background timer resources when the application closes.
+     * Releases background timer resources and saves any active game on exit.
      */
     public void shutdown() {
-        session.getTimer().removeTickListener(timerTickListener);
+        if (session.getStatus() == GameStatus.PLAYING) {
+            session.pause();
+        }
+        session.removeListener(this);
         session.shutdown();
+    }
+
+    @Override
+    public void onBoardChanged(AbstractSudokuBoard board) {
+        Platform.runLater(() -> {
+            if ((playView != null) && (getChildren().contains(playView))) {
+                playView.refresh(session);
+            }
+        });
+    }
+
+    @Override
+    public void onStatusChanged(GameStatus newStatus) {
+        if ((newStatus == GameStatus.WON) || (newStatus == GameStatus.LOST)) {
+            clearAutosaveFile();
+        }
+        Platform.runLater(() -> {
+            if ((playView != null) && (getChildren().contains(playView))) {
+                playView.syncOverlayForSession(session);
+            }
+            homeView.setSavedGameAvailable(hasResumableAutosave());
+        });
+    }
+
+    @Override
+    public void onMistakeCountChanged(int mistakes, int maxMistakes) {
+        Platform.runLater(() -> {
+            if ((playView != null) && (getChildren().contains(playView))) {
+                playView.refresh(session);
+            }
+        });
+    }
+
+    @Override
+    public void onTimerTick(long elapsedSeconds) {
+        Platform.runLater(() -> {
+            if (playView != null) {
+                playView.getStatusBar().setElapsedSeconds(elapsedSeconds);
+            }
+        });
+    }
+
+    @Override
+    public void onHintGenerated(HintStep hint) {
+        // Handled explicitly by the toolbar/shortcut hint trigger.
+    }
+
+    private void enterActivePlayView() {
+        completionTracker.reset(session.getBoard());
+        if (playView == null) {
+            playView = createPlayView();
+        } else {
+            playView.getBoardPane().setBoard(session.getBoard());
+            playView.getHintBanner().clearHint();
+            playView.showHintBanner(false);
+            playView.applyAppearance(appearanceState);
+            playView.refresh(session);
+        }
+        playView.syncOverlayForSession(session);
+        getChildren().setAll(playView);
     }
 
     private SudokuPlayView createPlayView() {
         SudokuPlayView view = new SudokuPlayView(session, appearanceState);
         view.setOnAppearanceChanged(this::applyAppearance);
         view.getStatusBar().setOnBackHome(this::showHome);
-        view.getStatusBar().setOnMuteToggle(() -> {
-            boolean muted = soundManager.toggleMuted();
-            view.getStatusBar().setMuted(muted);
-            if (!muted) {
-                soundManager.play(SoundEffect.CLICK);
-            }
-        });
+        view.getStatusBar().setOnMuteToggle(() -> toggleMute(view));
         view.getStatusBar().setMuted(soundManager.isMuted());
         view.getStatusBar().setOnThemeToggle(() ->
             view.setThemePopupOpen(!view.isThemePopupOpen()));
 
-        view.getNumberPad().setOnNumberSelected(digit -> {
-            if (session.getStatus() != GameStatus.PLAYING) {
-                return;
-            }
-            BoardPosition position = view.getBoardPane().getSelectedPosition();
-            if (position != null) {
-                int mistakesBefore = session.getMistakes();
-                InputMode mode = session.getInputMode();
-                session.applyInput(position.getRow(), position.getCol(), digit);
-                view.getHintBanner().clearHint();
-                view.showHintBanner(false);
-                view.getBoardPane().setHintPositions(Set.of());
-                afterBoardMutation(view, mistakesBefore, mode);
-            }
-        });
-
+        view.getNumberPad().setOnNumberSelected(digit -> submitDigit(view, digit));
         view.getToolbar().setOnModeChanged(mode -> {
             session.setInputMode(mode);
             soundManager.play(SoundEffect.CLICK);
@@ -224,6 +362,7 @@ public class AppShell extends StackPane {
 
         view.getGameOverlay().setOnResume(() -> {
             if (session.getStatus() == GameStatus.PAUSED) {
+                soundManager.play(SoundEffect.CLICK);
                 session.resume();
                 view.refresh(session);
                 view.syncOverlayForSession(session);
@@ -234,6 +373,127 @@ public class AppShell extends StackPane {
         view.getGameOverlay().setOnHome(this::showHome);
 
         return view;
+    }
+
+    private void handleSceneKeyPressed(KeyEvent event) {
+        if ((playView == null) || !getChildren().contains(playView)) {
+            return;
+        }
+        if (playView.isThemePopupOpen()) {
+            return;
+        }
+        Optional<ShortcutAction> resolved = KeyboardShortcutHandler.resolve(event);
+        if (resolved.isEmpty()) {
+            return;
+        }
+        ShortcutAction shortcut = resolved.get();
+        switch (shortcut.type()) {
+            case TOGGLE_PAUSE -> {
+                if ((session.getStatus() == GameStatus.PLAYING)
+                        || (session.getStatus() == GameStatus.PAUSED)) {
+                    soundManager.play(SoundEffect.CLICK);
+                    togglePause(playView);
+                    event.consume();
+                }
+            }
+            case TOGGLE_MUTE -> {
+                toggleMute(playView);
+                event.consume();
+            }
+            case MOVE_UP -> moveSelection(playView, -1, 0, event);
+            case MOVE_DOWN -> moveSelection(playView, 1, 0, event);
+            case MOVE_LEFT -> moveSelection(playView, 0, -1, event);
+            case MOVE_RIGHT -> moveSelection(playView, 0, 1, event);
+            case DIGIT -> {
+                if (session.getStatus() == GameStatus.PLAYING) {
+                    submitDigit(playView, shortcut.digit());
+                    event.consume();
+                }
+            }
+            case ERASE -> {
+                if (session.getStatus() == GameStatus.PLAYING) {
+                    eraseSelectedCell(playView);
+                    event.consume();
+                }
+            }
+            case TOGGLE_NOTE_MODE -> {
+                if (session.getStatus() == GameStatus.PLAYING) {
+                    InputMode next = session.getInputMode() == InputMode.NOTE
+                        ? InputMode.PEN
+                        : InputMode.NOTE;
+                    session.setInputMode(next);
+                    playView.getToolbar().setInputMode(next);
+                    soundManager.play(SoundEffect.CLICK);
+                    event.consume();
+                }
+            }
+            case UNDO -> {
+                handleToolbarAction(playView, ToolbarPane.Action.UNDO, () -> togglePause(playView));
+                event.consume();
+            }
+            case REDO -> {
+                handleToolbarAction(playView, ToolbarPane.Action.REDO, () -> togglePause(playView));
+                event.consume();
+            }
+            case HINT -> {
+                handleToolbarAction(playView, ToolbarPane.Action.HINT, () -> togglePause(playView));
+                event.consume();
+            }
+            case APPLY_HINT -> {
+                handleToolbarAction(
+                    playView, ToolbarPane.Action.APPLY_HINT, () -> togglePause(playView));
+                event.consume();
+            }
+        }
+    }
+
+    private void moveSelection(SudokuPlayView view, int dRow, int dCol, KeyEvent event) {
+        if (session.getStatus() != GameStatus.PLAYING) {
+            return;
+        }
+        BoardPosition current = view.getBoardPane().getSelectedPosition();
+        int row = current == null ? 0 : Math.max(0, Math.min(8, current.getRow() + dRow));
+        int col = current == null ? 0 : Math.max(0, Math.min(8, current.getCol() + dCol));
+        view.getBoardPane().selectCell(row, col);
+        event.consume();
+    }
+
+    private void submitDigit(SudokuPlayView view, int digit) {
+        if (session.getStatus() != GameStatus.PLAYING) {
+            return;
+        }
+        BoardPosition position = view.getBoardPane().getSelectedPosition();
+        if (position == null) {
+            return;
+        }
+        int mistakesBefore = session.getMistakes();
+        InputMode mode = session.getInputMode();
+        session.applyInput(position.getRow(), position.getCol(), digit);
+        view.getHintBanner().clearHint();
+        view.showHintBanner(false);
+        view.getBoardPane().setHintPositions(Set.of());
+        afterBoardMutation(view, mistakesBefore, mode);
+    }
+
+    private void eraseSelectedCell(SudokuPlayView view) {
+        BoardPosition position = view.getBoardPane().getSelectedPosition();
+        if (position == null) {
+            return;
+        }
+        int mistakesBefore = session.getMistakes();
+        session.eraseCell(position.getRow(), position.getCol());
+        view.getHintBanner().clearHint();
+        view.showHintBanner(false);
+        view.getBoardPane().setHintPositions(Set.of());
+        afterBoardMutation(view, mistakesBefore, InputMode.ERASE);
+    }
+
+    private void toggleMute(SudokuPlayView view) {
+        boolean muted = soundManager.toggleMuted();
+        view.getStatusBar().setMuted(muted);
+        if (!muted) {
+            soundManager.play(SoundEffect.CLICK);
+        }
     }
 
     private void togglePause(SudokuPlayView view) {
@@ -335,5 +595,13 @@ public class AppShell extends StackPane {
         view.getToolbar().setActionEnabled(
             ToolbarPane.Action.APPLY_HINT,
             view.getHintBanner().getCurrentHint() != null);
+    }
+
+    private void clearAutosaveFile() {
+        try {
+            Files.deleteIfExists(autosavePath);
+        } catch (IOException ignored) {
+            // Non-fatal cleanup failure.
+        }
     }
 }

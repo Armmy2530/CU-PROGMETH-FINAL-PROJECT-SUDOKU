@@ -1,0 +1,150 @@
+@startuml gui
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+title Sudoku Studio — GUI, Theme, Audio & Controller Layer
+
+package "application" {
+    class Main {
+        +start(Stage) : void
+        +stop() : void
+        +{static} main(String[]) : void
+    }
+}
+
+package "gui.theme" {
+    enum UiTheme {
+        NORMAL
+        CP
+    }
+
+    enum ThemeModeOption {
+        LIGHT
+        DARK
+        CP_CHULA
+        CUSTOM
+        +getDisplayName() : String
+        +getUiTheme() : UiTheme
+    }
+
+    class ThemeAppearanceState {
+        +getMode() : ThemeModeOption
+        +getUiTheme() : UiTheme
+        +getPalette() : ThemePalette
+        +withMode(ThemeModeOption) : ThemeAppearanceState
+        +withCustomColors(String, String, String) : ThemeAppearanceState
+    }
+
+    class UiStyles {
+        +{static} loadFonts() : void
+        +{static} palette(UiTheme) : ThemePalette
+        +{static} darkPalette() : ThemePalette
+        +{static} customPalette(String, String, String) : ThemePalette
+    }
+}
+
+package "gui.audio" {
+    enum SoundEffect {
+        CLICK
+        PENCIL
+        ERASE
+        MISTAKE
+        HINT
+        UNIT_COMPLETE
+        WIN
+        LOSE
+    }
+
+    class SoundManager {
+        +play(SoundEffect) : void
+        +toggleMuted() : boolean
+        +isMuted() : boolean
+    }
+}
+
+package "gui.animation" {
+    class UnitCompletionTracker {
+        +reset(AbstractSudokuBoard) : void
+        +detectNewlyCompleted(AbstractSudokuBoard) : List<ConstraintGroup>
+    }
+}
+
+package "gui.controller" {
+    class KeyboardShortcutHandler {
+        +{static} resolve(KeyEvent) : Optional<ShortcutAction>
+        +{static} resolve(KeyCode, boolean, boolean) : Optional<ShortcutAction>
+    }
+}
+
+package "gui.view" {
+    class AppShell {
+        +startNewGame(VariantType, Difficulty) : void
+        +continueSavedGame() : void
+        +openBoardCreator() : void
+        +showHome() : void
+        +applyAppearance(ThemeAppearanceState) : void
+    }
+
+    class HomeView {
+        +applyAppearance(ThemeAppearanceState) : void
+        +setSavedGameAvailable(boolean) : void
+    }
+
+    class SudokuPlayView {
+        +applyAppearance(ThemeAppearanceState) : void
+        +celebrateCompletedUnits(List<ConstraintGroup>) : void
+        +syncOverlayForSession(GameSession) : void
+    }
+
+    class BoardCreatorView {
+        +resetCreator(VariantType) : void
+        +applyAppearance(ThemeAppearanceState) : void
+    }
+}
+
+package "gui.component" {
+    class BoardGridPane
+    class CellPane
+    class BoardPresentationPane
+    class NumberPadPane
+    class ToolbarPane
+    class StatusBarPane
+    class HintBannerPane
+    class ThemePopupPane
+    class GameOverlayPane
+    class BoardCelebrationOverlay
+    class HowToPlayOverlay
+    class CpArtwork
+}
+
+Main --> AppShell
+AppShell --> HomeView
+AppShell --> SudokuPlayView
+AppShell --> BoardCreatorView
+AppShell --> SoundManager
+AppShell --> UnitCompletionTracker
+AppShell ..> KeyboardShortcutHandler
+
+HomeView --> ThemePopupPane
+HomeView --> HowToPlayOverlay
+HomeView ..> CpArtwork
+
+SudokuPlayView --> BoardPresentationPane
+SudokuPlayView --> NumberPadPane
+SudokuPlayView --> ToolbarPane
+SudokuPlayView --> StatusBarPane
+SudokuPlayView --> HintBannerPane
+SudokuPlayView --> GameOverlayPane
+SudokuPlayView --> BoardCelebrationOverlay
+SudokuPlayView --> ThemePopupPane
+
+BoardPresentationPane --> BoardGridPane
+BoardGridPane *-- CellPane
+BoardCreatorView --> BoardGridPane
+BoardCreatorView --> NumberPadPane
+ThemePopupPane ..> ThemeAppearanceState
+ThemeAppearanceState --> ThemeModeOption
+ThemeAppearanceState --> UiTheme
+ThemeAppearanceState ..> UiStyles
+SoundManager ..> SoundEffect
+
+@enduml

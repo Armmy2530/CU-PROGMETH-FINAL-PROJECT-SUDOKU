@@ -4,6 +4,7 @@
 package gui.view;
 
 import gui.component.CpArtwork;
+import gui.component.HowToPlayOverlay;
 import gui.component.ThemePopupPane;
 import gui.theme.ThemeAppearanceState;
 import gui.theme.UiStyles;
@@ -69,11 +70,18 @@ public class HomeView extends StackPane {
     private final HBox variantBar = new HBox(12);
     private final Map<VariantType, Button> variantButtons = new EnumMap<>(VariantType.class);
     private final Map<Difficulty, Button> difficultyButtons = new EnumMap<>(Difficulty.class);
+    private final HBox utilityBar = new HBox(12);
+    private final Button continueButton = new Button("Continue Saved");
+    private final Button creatorButton = new Button("Board Creator");
+    private final Button helpButton = new Button("? Help");
+    private final HowToPlayOverlay howToPlayOverlay = new HowToPlayOverlay();
 
     private ThemeAppearanceState appearanceState;
     private VariantType selectedVariant = VariantType.STANDARD;
     private BiConsumer<VariantType, Difficulty> onStartGame;
     private Consumer<ThemeAppearanceState> onAppearanceChanged;
+    private Runnable onContinueSaved;
+    private Runnable onOpenBoardCreator;
 
     /**
      * Creates the Home screen initialized with {@code initialState}.
@@ -105,7 +113,8 @@ public class HomeView extends StackPane {
             puzzleCard,
             themeModeButton,
             modalBackdrop,
-            themePopup
+            themePopup,
+            howToPlayOverlay
         );
 
         scaled = new Group(canvas);
@@ -132,6 +141,34 @@ public class HomeView extends StackPane {
      */
     public void setOnAppearanceChanged(Consumer<ThemeAppearanceState> handler) {
         this.onAppearanceChanged = handler;
+    }
+
+    /**
+     * Registers the callback invoked when resuming an autosaved game.
+     *
+     * @param handler resume-saved-game callback
+     */
+    public void setOnContinueSaved(Runnable handler) {
+        this.onContinueSaved = handler;
+    }
+
+    /**
+     * Registers the callback invoked when opening Board Creator.
+     *
+     * @param handler open-board-creator callback
+     */
+    public void setOnOpenBoardCreator(Runnable handler) {
+        this.onOpenBoardCreator = handler;
+    }
+
+    /**
+     * Shows or hides the {@code Continue Saved} button depending on autosave availability.
+     *
+     * @param available {@code true} if an in-progress autosave exists
+     */
+    public void setSavedGameAvailable(boolean available) {
+        continueButton.setVisible(available);
+        continueButton.setManaged(available);
     }
 
     /**
@@ -240,7 +277,9 @@ public class HomeView extends StackPane {
 
         styleVariantButtons();
         styleDifficultyButtons();
+        styleUtilityButtons();
         themePopup.syncFromState(state);
+        howToPlayOverlay.applyAppearance(state);
     }
 
     private void configureBackgroundLayers() {
@@ -311,7 +350,7 @@ public class HomeView extends StackPane {
 
     private void configurePuzzleCard() {
         puzzleCard.setAlignment(Pos.TOP_CENTER);
-        puzzleCard.setPadding(new Insets(54, 58, 52, 58));
+        puzzleCard.setPadding(new Insets(42, 54, 40, 54));
 
         variantBar.setAlignment(Pos.CENTER);
         for (VariantType variant : VariantType.values()) {
@@ -326,15 +365,15 @@ public class HomeView extends StackPane {
             variantBar.getChildren().add(button);
         }
 
-        VBox diffStack = new VBox(22);
+        VBox diffStack = new VBox(18);
         diffStack.setAlignment(Pos.CENTER);
         for (Difficulty difficulty : new Difficulty[] {
                 Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD, Difficulty.EVIL}) {
             Button button = new Button();
             boolean primary = difficulty != Difficulty.EVIL;
             button.setPrefWidth(primary ? 378 : 240);
-            button.setMinHeight(primary ? 96 : 52);
-            button.setPrefHeight(primary ? 96 : 52);
+            button.setMinHeight(primary ? 88 : 48);
+            button.setPrefHeight(primary ? 88 : 48);
             button.setOnAction(event -> {
                 if (onStartGame != null) {
                     onStartGame.accept(selectedVariant, difficulty);
@@ -345,8 +384,28 @@ public class HomeView extends StackPane {
             diffStack.getChildren().add(button);
         }
 
-        puzzleCard.getChildren().addAll(chooseTitle, variantBar, diffStack);
-        place(puzzleCard, 742, 148, 578, 728);
+        continueButton.setOnAction(event -> {
+            if (onContinueSaved != null) {
+                onContinueSaved.run();
+            }
+        });
+        creatorButton.setOnAction(event -> {
+            if (onOpenBoardCreator != null) {
+                onOpenBoardCreator.run();
+            }
+        });
+        helpButton.setOnAction(event -> howToPlayOverlay.showDialog(appearanceState));
+        installPressAnimation(continueButton);
+        installPressAnimation(creatorButton);
+        installPressAnimation(helpButton);
+        setSavedGameAvailable(false);
+
+        utilityBar.setAlignment(Pos.CENTER);
+        utilityBar.getChildren().addAll(continueButton, creatorButton, helpButton);
+
+        puzzleCard.getChildren().addAll(chooseTitle, variantBar, diffStack, utilityBar);
+        place(puzzleCard, 742, 118, 578, 792);
+        place(howToPlayOverlay, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
     }
 
     private void configureThemeOverlay() {
@@ -415,6 +474,25 @@ public class HomeView extends StackPane {
                     + " -fx-border-radius: 999; -fx-cursor: hand;");
             }
         }
+    }
+
+    private void styleUtilityButtons() {
+        ThemePalette palette = appearanceState.getPalette();
+        boolean cp = appearanceState.getUiTheme() == UiTheme.CP;
+        String text = cp ? "#49372B" : palette.getColor(ThemeColorRole.TEXT_PRIMARY);
+        String fill = appearanceState.isDarkSurface()
+            ? "rgba(255,255,255,0.10)"
+            : "rgba(255,255,255,0.55)";
+        String border = cp ? "#6D785B" : palette.getColor(ThemeColorRole.GRID_LINE);
+        String baseStyle = "-fx-font-family: 'Manrope'; -fx-font-size: 15px; -fx-font-weight: 700;"
+            + " -fx-background-radius: 999; -fx-border-radius: 999; -fx-border-width: 1.5;"
+            + " -fx-padding: 8 16; -fx-cursor: hand;";
+        continueButton.setStyle(baseStyle + " -fx-background-color: #4A3728;"
+            + " -fx-text-fill: #FFFFFF; -fx-border-color: #4A3728;");
+        creatorButton.setStyle(baseStyle + " -fx-background-color: " + fill
+            + "; -fx-text-fill: " + text + "; -fx-border-color: " + border + ";");
+        helpButton.setStyle(baseStyle + " -fx-background-color: " + fill
+            + "; -fx-text-fill: " + text + "; -fx-border-color: " + border + ";");
     }
 
     private String cpDifficultyPrefix(Difficulty difficulty) {
