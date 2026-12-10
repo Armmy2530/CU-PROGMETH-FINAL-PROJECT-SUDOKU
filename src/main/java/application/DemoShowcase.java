@@ -1,0 +1,510 @@
+/*
+ * Interactive Demo & Cheat Showcase launcher for testing every screen, theme, and animation in 1 click.
+ */
+package application;
+
+import gui.audio.SoundEffect;
+import gui.component.GameOverlayPane;
+import gui.theme.ThemeAppearanceState;
+import gui.theme.ThemeModeOption;
+import gui.theme.ThemePreferencesStore;
+import gui.view.AppShell;
+import gui.view.SudokuPlayView;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.image.PixelReader;
+import javafx.scene.image.WritableImage;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.stage.Stage;
+import javafx.util.Duration;
+import javax.imageio.ImageIO;
+import logic.board.AbstractSudokuBoard;
+import logic.board.Cell;
+import logic.board.ConstraintGroup;
+import logic.board.DiagonalSudokuBoard;
+import logic.board.Difficulty;
+import logic.board.StandardSudokuBoard;
+import logic.game.GameSession;
+import logic.game.GameStatus;
+
+/**
+ * Developer &amp; presenter showcase wrapping {@link AppShell} with a 1-click Demo/Cheat bar so
+ * every theme, board variant, hint banner, unit-completion wave, Pause/Win/Lose animation, and
+ * Board Creator state can be tested immediately without solving a full board manually.
+ *
+ * <p>Run interactively with {@code ./gradlew runDemo}, or pass
+ * {@code --capture-dir=<path>} to export PNG screenshots and animation frames automatically.
+ */
+public class DemoShowcase extends Application {
+
+    private static final double WINDOW_WIDTH = 1152.0;
+    private static final double WINDOW_HEIGHT = 860.0;
+
+    private static final int[][] SAMPLE_STANDARD = {
+        {5, 3, 0, 0, 7, 0, 0, 0, 0},
+        {6, 0, 0, 1, 9, 5, 0, 0, 0},
+        {0, 9, 8, 0, 0, 0, 0, 6, 0},
+        {8, 0, 0, 0, 6, 0, 0, 0, 3},
+        {4, 0, 0, 8, 0, 3, 0, 0, 1},
+        {7, 0, 0, 0, 2, 0, 0, 0, 6},
+        {0, 6, 0, 0, 0, 0, 2, 8, 0},
+        {0, 0, 0, 4, 1, 9, 0, 0, 5},
+        {0, 0, 0, 0, 8, 0, 0, 7, 9}
+    };
+
+    private static final int[][] SAMPLE_DIAGONAL = {
+        {1, 0, 0, 0, 0, 0, 0, 0, 0},
+        {0, 2, 0, 0, 0, 0, 0, 0, 0},
+        {0, 0, 3, 0, 0, 0, 0, 0, 0},
+        {0, 0, 0, 4, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 5, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 6, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0, 7, 0, 0},
+        {0, 0, 0, 0, 0, 0, 0, 8, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0, 9}
+    };
+
+    private AppShell shell;
+
+    /**
+     * Creates a new {@code DemoShowcase} JavaFX application instance.
+     */
+    public DemoShowcase() {
+        // Required public no-arg constructor for JavaFX launcher.
+    }
+
+    /**
+     * Starts the interactive showcase window or automated screenshot/animation capture pipeline.
+     *
+     * @param stage primary JavaFX stage
+     */
+    @Override
+    public void start(Stage stage) {
+        Path tempAutosave = Path.of(System.getProperty("java.io.tmpdir"), "sudoku-demo-autosave.sudoku");
+        Path tempTheme = Path.of(System.getProperty("java.io.tmpdir"), "sudoku-demo-theme.properties");
+        shell = new AppShell(tempAutosave, new ThemePreferencesStore(tempTheme));
+
+        String captureDirArg = findCaptureDirArg();
+        if (captureDirArg != null) {
+            shell.getSoundManager().setMuted(true);
+            Scene scene = new Scene(shell, WINDOW_WIDTH, 820.0);
+            stage.setTitle("CP Sudoku \u2014 Automated Capture");
+            stage.setScene(scene);
+            stage.show();
+            runAutomatedCapture(Path.of(captureDirArg));
+            return;
+        }
+
+        BorderPane root = new BorderPane(shell);
+        root.setTop(buildCheatToolbar());
+        Scene scene = new Scene(root, WINDOW_WIDTH, WINDOW_HEIGHT);
+        stage.setTitle("CP Sudoku \u2014 Demo & Cheat Showcase");
+        stage.setScene(scene);
+        stage.setOnCloseRequest(event -> {
+            shell.shutdown();
+            Platform.exit();
+        });
+        stage.show();
+    }
+
+    /**
+     * Shuts down session timers cleanly when closing the demo window.
+     */
+    @Override
+    public void stop() {
+        if (shell != null) {
+            shell.shutdown();
+        }
+    }
+
+    /**
+     * Launches the Demo &amp; Cheat Showcase window.
+     *
+     * @param args optional {@code --capture-dir=<path>} flag
+     */
+    public static void main(String[] args) {
+        launch(args);
+    }
+
+    private FlowPane buildCheatToolbar() {
+        FlowPane bar = new FlowPane(6, 6);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setPadding(new Insets(8, 12, 8, 12));
+        bar.setStyle("-fx-background-color: #2B231D; -fx-border-color: #4A3728;"
+            + " -fx-border-width: 0 0 2 0;");
+
+        Label badge = new Label("DEMO / CHEAT:");
+        badge.setStyle("-fx-text-fill: #F5D7A1; -fx-font-weight: bold; -fx-font-size: 12px;");
+
+        bar.getChildren().addAll(
+            badge,
+            chip("Home", () -> {
+                shell.getHomeView().setHowToPlayOpen(false);
+                shell.showHome();
+            }),
+            chip("Light", () -> switchMode(ThemeModeOption.LIGHT)),
+            chip("Dark", () -> switchMode(ThemeModeOption.DARK)),
+            chip("CP Chula", () -> switchMode(ThemeModeOption.CP_CHULA)),
+            chip("Custom Theme", () -> {
+                shell.applyAppearance(shell.getAppearanceState()
+                    .withCustomColors("#D16D4F", "#F4EFE6", "#E5D7C3"));
+                if (shell.getChildren().contains(shell.getHomeView())) {
+                    shell.getHomeView().setThemePopupOpen(true);
+                }
+            }),
+            chip("Play Standard", this::startSampleStandard),
+            chip("Play Diagonal", this::startSampleDiagonal),
+            chip("Cheat: Row Wave", this::cheatCompleteFirstRow),
+            chip("Cheat: 1 Cell Left", this::cheatFillToOneCellLeft),
+            chip("Show Hint", this::cheatShowHint),
+            chip("Pause Modal", this::cheatPause),
+            chip("Win Modal", this::cheatWinOverlay),
+            chip("Lose Modal", this::cheatLoseOverlay),
+            chip("Board Creator", this::openDemoCreator),
+            chip("How to Play", () -> {
+                shell.showHome();
+                shell.getHomeView().setHowToPlayOpen(true);
+            })
+        );
+        return bar;
+    }
+
+    private Button chip(String text, Runnable action) {
+        Button btn = new Button(text);
+        btn.setStyle("-fx-background-color: #4A3728; -fx-text-fill: #F5F0E7;"
+            + " -fx-font-size: 12px; -fx-font-weight: bold; -fx-background-radius: 999;"
+            + " -fx-padding: 4 10; -fx-cursor: hand;");
+        btn.setOnAction(event -> action.run());
+        return btn;
+    }
+
+    private void switchMode(ThemeModeOption mode) {
+        shell.applyAppearance(shell.getAppearanceState().withMode(mode));
+    }
+
+    private void startSampleStandard() {
+        StandardSudokuBoard board = new StandardSudokuBoard();
+        board.loadFromMatrix(SAMPLE_STANDARD, true);
+        shell.startPuzzleImmediate(board, Difficulty.EASY);
+        shell.getPlayView().getBoardPane().selectCell(0, 2);
+    }
+
+    private void startSampleDiagonal() {
+        DiagonalSudokuBoard board = new DiagonalSudokuBoard();
+        board.loadFromMatrix(SAMPLE_DIAGONAL, true);
+        shell.startPuzzleImmediate(board, Difficulty.MEDIUM);
+        shell.getPlayView().getBoardPane().selectCell(0, 1);
+    }
+
+    private void ensurePlayActive() {
+        if ((shell.getPlayView() == null) || !shell.getChildren().contains(shell.getPlayView())) {
+            startSampleStandard();
+        }
+        GameSession session = shell.getSession();
+        if (session.getStatus() == GameStatus.PAUSED) {
+            session.resume();
+            shell.getPlayView().syncOverlayForSession(session);
+        }
+    }
+
+    private void cheatCompleteFirstRow() {
+        ensurePlayActive();
+        GameSession session = shell.getSession();
+        AbstractSudokuBoard solution = session.getSolutionBoard();
+        if (solution == null) {
+            return;
+        }
+        SudokuPlayView view = shell.getPlayView();
+        for (int col = 0; col < 9; col++) {
+            Cell cell = session.getBoard().getCell(0, col);
+            if (!cell.isFixed() && cell.isEmpty()) {
+                session.placeDigit(0, col, solution.getCell(0, col).getValue());
+            }
+        }
+        view.refresh(session);
+        ConstraintGroup row0 = session.getBoard().getConstraintGroups().get(0);
+        view.celebrateCompletedUnits(List.of(row0));
+        shell.getSoundManager().play(SoundEffect.UNIT_COMPLETE);
+    }
+
+    private void cheatFillToOneCellLeft() {
+        startSampleStandard();
+        GameSession session = shell.getSession();
+        AbstractSudokuBoard solution = session.getSolutionBoard();
+        if (solution == null) {
+            return;
+        }
+        int lastRow = -1;
+        int lastCol = -1;
+        for (int r = 0; r < 9; r++) {
+            for (int c = 0; c < 9; c++) {
+                if (!session.getBoard().getCell(r, c).isFixed()) {
+                    lastRow = r;
+                    lastCol = c;
+                }
+            }
+        }
+        for (int r = 0; r < 9; r++) {
+            for (int c = 0; c < 9; c++) {
+                if ((r == lastRow) && (c == lastCol)) {
+                    continue;
+                }
+                if (!session.getBoard().getCell(r, c).isFixed()) {
+                    session.placeDigit(r, c, solution.getCell(r, c).getValue());
+                }
+            }
+        }
+        SudokuPlayView view = shell.getPlayView();
+        view.getBoardPane().selectCell(lastRow, lastCol);
+        view.refresh(session);
+        cheatShowHint();
+    }
+
+    private void cheatShowHint() {
+        ensurePlayActive();
+        SudokuPlayView view = shell.getPlayView();
+        shell.getSession().requestHint().ifPresent(hint -> {
+            view.getHintBanner().showHint(hint);
+            view.getBoardPane().setHintPositions(view.getHintBanner().getHighlightedPositions());
+            view.showHintBanner(true);
+            shell.getSoundManager().play(SoundEffect.HINT);
+        });
+    }
+
+    private void cheatPause() {
+        ensurePlayActive();
+        GameSession session = shell.getSession();
+        if (session.getStatus() == GameStatus.PLAYING) {
+            session.pause();
+        }
+        shell.getPlayView().syncOverlayForSession(session);
+    }
+
+    private void cheatWinOverlay() {
+        ensurePlayActive();
+        SudokuPlayView view = shell.getPlayView();
+        view.getGameOverlay().showOverlay(
+            GameOverlayPane.OverlayKind.WON,
+            154L,
+            shell.getSession().getDifficulty(),
+            shell.getSession().getBoard().getVariantType(),
+            shell.getAppearanceState()
+        );
+        shell.getSoundManager().play(SoundEffect.WIN);
+    }
+
+    private void cheatLoseOverlay() {
+        ensurePlayActive();
+        SudokuPlayView view = shell.getPlayView();
+        view.getGameOverlay().showOverlay(
+            GameOverlayPane.OverlayKind.LOST,
+            215L,
+            shell.getSession().getDifficulty(),
+            shell.getSession().getBoard().getVariantType(),
+            shell.getAppearanceState()
+        );
+        shell.getSoundManager().play(SoundEffect.LOSE);
+    }
+
+    private void openDemoCreator() {
+        shell.openBoardCreator();
+        GameSession session = shell.getSession();
+        for (int r = 0; r < 9; r++) {
+            for (int c = 0; c < 9; c++) {
+                if (SAMPLE_STANDARD[r][c] != 0) {
+                    session.setCreatorCell(r, c, SAMPLE_STANDARD[r][c]);
+                }
+            }
+        }
+        shell.getCreatorView().refreshAndValidate();
+    }
+
+    private String findCaptureDirArg() {
+        for (String arg : getParameters().getRaw()) {
+            if (arg.startsWith("--capture-dir=")) {
+                return arg.substring("--capture-dir=".length());
+            }
+        }
+        return null;
+    }
+
+    private void runAutomatedCapture(Path outputDir) {
+        try {
+            Files.createDirectories(outputDir);
+            Files.createDirectories(outputDir.resolve("anim_frames"));
+        } catch (IOException ex) {
+            throw new IllegalStateException("Cannot create capture directory", ex);
+        }
+
+        Timeline script = new Timeline();
+        int ms = 350;
+
+        // 1. Home Light
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+            switchMode(ThemeModeOption.LIGHT);
+            shell.showHome();
+        }));
+        ms += 250;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
+            e -> saveNodePng(shell, outputDir.resolve("01_home_light.png"))));
+
+        // 2. Home CP Chula
+        ms += 150;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
+            e -> switchMode(ThemeModeOption.CP_CHULA)));
+        ms += 250;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
+            e -> saveNodePng(shell, outputDir.resolve("02_home_cp.png"))));
+
+        // 3. Theme Mode — Custom Studio
+        ms += 150;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+            shell.applyAppearance(ThemeAppearanceState.defaultLight()
+                .withCustomColors("#AC7759", "#F5F0E7", "#D8C8AB"));
+            shell.getHomeView().setThemePopupOpen(true);
+        }));
+        ms += 250;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
+            e -> saveNodePng(shell, outputDir.resolve("03_theme_custom_studio.png"))));
+
+        // 4. How-to-Play & Shortcuts
+        ms += 150;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+            shell.getHomeView().setThemePopupOpen(false);
+            switchMode(ThemeModeOption.LIGHT);
+            shell.getHomeView().setHowToPlayOpen(true);
+        }));
+        ms += 250;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
+            e -> saveNodePng(shell, outputDir.resolve("04_how_to_play.png"))));
+
+        // 5. Play Normal + Hint Banner + Remaining Digit Badges
+        ms += 150;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+            shell.getHomeView().setHowToPlayOpen(false);
+            startSampleStandard();
+            cheatShowHint();
+        }));
+        ms += 250;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
+            e -> saveNodePng(shell, outputDir.resolve("05_play_normal_hint.png"))));
+
+        // 6. Play Dark Mode (Diagonal 9x9)
+        ms += 150;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+            switchMode(ThemeModeOption.DARK);
+            startSampleDiagonal();
+        }));
+        ms += 250;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
+            e -> saveNodePng(shell, outputDir.resolve("06_play_dark_diagonal.png"))));
+
+        // 7. Pause Menu Overlay (Resume / Restart / Home + masked board)
+        ms += 150;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+            switchMode(ThemeModeOption.LIGHT);
+            startSampleStandard();
+            cheatPause();
+        }));
+        ms += 350;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
+            e -> saveNodePng(shell, outputDir.resolve("07_pause_menu.png"))));
+
+        // 8. Board Creator
+        ms += 150;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> openDemoCreator()));
+        ms += 250;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
+            e -> saveNodePng(shell, outputDir.resolve("08_board_creator.png"))));
+
+        // 9. Animated Sequence for MP4: CP Row Wave -> CP Finish! -> CP Lose
+        ms += 200;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+            switchMode(ThemeModeOption.CP_CHULA);
+            startSampleStandard();
+            cheatCompleteFirstRow();
+        }));
+        int frameIndex = 0;
+        for (int i = 0; i < 18; i++) {
+            final int idx = frameIndex++;
+            ms += 85;
+            script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+                Path framePath = outputDir.resolve(String.format("anim_frames/frame_%03d.png", idx));
+                saveNodePng(shell, framePath);
+                if (idx == 6) {
+                    saveNodePng(shell, outputDir.resolve("09_cp_row_complete_wave.png"));
+                }
+            }));
+        }
+
+        // CP Finish! animation frames
+        ms += 100;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> cheatWinOverlay()));
+        for (int i = 0; i < 18; i++) {
+            final int idx = frameIndex++;
+            ms += 85;
+            script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+                Path framePath = outputDir.resolve(String.format("anim_frames/frame_%03d.png", idx));
+                saveNodePng(shell, framePath);
+                if (idx == 35) {
+                    saveNodePng(shell, outputDir.resolve("10_cp_finish_win.png"));
+                }
+            }));
+        }
+
+        // CP Lose animation frames
+        ms += 100;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> cheatLoseOverlay()));
+        for (int i = 0; i < 18; i++) {
+            final int idx = frameIndex++;
+            ms += 85;
+            script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+                Path framePath = outputDir.resolve(String.format("anim_frames/frame_%03d.png", idx));
+                saveNodePng(shell, framePath);
+                if (idx == 52) {
+                    saveNodePng(shell, outputDir.resolve("11_cp_lose_overlay.png"));
+                }
+            }));
+        }
+
+        ms += 200;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+            shell.shutdown();
+            Platform.exit();
+        }));
+        script.play();
+    }
+
+    private static void saveNodePng(Node node, Path outputPath) {
+        WritableImage fxImage = node.snapshot(new SnapshotParameters(), null);
+        int width = (int) fxImage.getWidth();
+        int height = (int) fxImage.getHeight();
+        BufferedImage buffered = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        PixelReader reader = fxImage.getPixelReader();
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                buffered.setRGB(x, y, reader.getArgb(x, y));
+            }
+        }
+        try {
+            ImageIO.write(buffered, "png", outputPath.toFile());
+        } catch (IOException ex) {
+            throw new IllegalStateException("Failed to write snapshot " + outputPath, ex);
+        }
+    }
+}

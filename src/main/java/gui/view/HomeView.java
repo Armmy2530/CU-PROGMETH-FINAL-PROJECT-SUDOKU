@@ -225,6 +225,19 @@ public class HomeView extends StackPane {
     }
 
     /**
+     * Opens or closes the How-to-Play and Keyboard Shortcuts modal dialog.
+     *
+     * @param open {@code true} to show the dialog
+     */
+    public void setHowToPlayOpen(boolean open) {
+        if (open) {
+            howToPlayOverlay.showDialog(appearanceState);
+        } else {
+            howToPlayOverlay.hideDialog();
+        }
+    }
+
+    /**
      * Applies the supplied {@link ThemeAppearanceState} across all Home screen visuals.
      *
      * @param state active appearance state

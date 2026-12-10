@@ -13,6 +13,11 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.SVGPath;
+import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.shape.StrokeLineJoin;
+import logic.board.VariantType;
 import logic.game.GameSession;
 import logic.game.GameTimer;
 import logic.theme.ThemeColorRole;
@@ -23,7 +28,13 @@ import logic.theme.ThemePalette;
  * Displays game metadata. All updates must run on the JavaFX Application Thread.
  */
 public class StatusBarPane extends HBox implements ThemeListener {
-    private static final double GAP = 24.0;
+    private static final double GAP = 18.0;
+    private static final String BACK_ICON_PATH = "M 18 12 H 6 M 11 7 L 6 12 L 11 17";
+    private static final String REDO_ICON_PATH = "M 17 8 H 9 A 5 5 0 0 0 9 18 H 13 M 14 5 L 17 8 L 14 11";
+    private static final String SOUND_ON_PATH =
+        "M 5 10 H 8 L 13 6 V 18 L 8 14 H 5 Z M 16 9 A 4 4 0 0 1 16 15 M 18.5 6.5 A 7.5 7.5 0 0 1 18.5 17.5";
+    private static final String SOUND_MUTED_PATH =
+        "M 5 10 H 8 L 13 6 V 18 L 8 14 H 5 Z M 16 9 L 21 15 M 21 9 L 16 15";
     private final Label variantLabel = new Label("\u2014");
     private final Label difficultyLabel = new Label("\u2014");
     private final Label timerLabel = new Label("00:00");
@@ -35,9 +46,12 @@ public class StatusBarPane extends HBox implements ThemeListener {
         new Label("Time"),
         new Label("Mistakes")
     };
-    private final Button backHomeButton = new Button("\u2190");
-    private final Button redoButton = new Button("\u21AA");
-    private final Button muteButton = new Button("\uD83D\uDD0A");
+    private final Button backHomeButton = new Button();
+    private final Button redoButton = new Button();
+    private final Button muteButton = new Button();
+    private final SVGPath backIcon = createStrokeIcon(BACK_ICON_PATH);
+    private final SVGPath redoIcon = createStrokeIcon(REDO_ICON_PATH);
+    private final SVGPath muteIcon = createStrokeIcon(SOUND_ON_PATH);
     private final Button themeButton = new Button();
     private final Button pauseButton = new Button();
     private ThemePalette palette;
@@ -57,15 +71,17 @@ public class StatusBarPane extends HBox implements ThemeListener {
         UiStyles.loadFonts();
         getStyleClass().add("status-bar");
         setAlignment(Pos.CENTER_LEFT);
-        setPadding(new Insets(3, 106, 12, 56));
+        setPadding(new Insets(3, 60, 12, 48));
 
         backHomeButton.setAccessibleText("Back to Home");
+        backHomeButton.setGraphic(backIcon);
         backHomeButton.setMinSize(48, 48);
         backHomeButton.setPrefSize(48, 48);
         backHomeButton.setVisible(false);
         backHomeButton.setManaged(false);
 
         redoButton.setAccessibleText("Redo");
+        redoButton.setGraphic(redoIcon);
         redoButton.setMinSize(48, 48);
         redoButton.setPrefSize(48, 48);
         redoButton.setDisable(true);
@@ -73,6 +89,7 @@ public class StatusBarPane extends HBox implements ThemeListener {
         redoButton.setManaged(false);
 
         muteButton.setAccessibleText("Toggle Sound");
+        muteButton.setGraphic(muteIcon);
         muteButton.setMinSize(48, 48);
         muteButton.setPrefSize(48, 48);
         muteButton.setVisible(false);
@@ -81,16 +98,25 @@ public class StatusBarPane extends HBox implements ThemeListener {
         themeButton.setAccessibleText("Theme Mode");
         themeButton.setGraphic(CpArtwork.createSaladBowlIcon(46));
         themeButton.setStyle("-fx-background-color: transparent; -fx-padding: 4; -fx-cursor: hand;");
+        themeButton.setMinSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         themeButton.setVisible(false);
         themeButton.setManaged(false);
 
         VBox mode = new VBox(captions[1], difficultyLabel);
-        mode.setMinWidth(185);
+        mode.setMinWidth(150);
         captions[1].setText("Mode");
+        difficultyLabel.setMinWidth(Region.USE_PREF_SIZE);
 
         VBox time = new VBox(captions[2], timerLabel);
+        time.setMinWidth(Region.USE_PREF_SIZE);
+        timerLabel.setMinWidth(Region.USE_PREF_SIZE);
         pauseButton.setStyle("-fx-padding: 0; -fx-background-color: transparent; -fx-cursor: hand;");
+        pauseButton.setMinWidth(Region.USE_PREF_SIZE);
         pauseButton.setAccessibleText("Pause");
+
+        mistakeTitle.setMinWidth(Region.USE_PREF_SIZE);
+        mistakesLabel.setMinWidth(Region.USE_PREF_SIZE);
+        variantLabel.setMinWidth(Region.USE_PREF_SIZE);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -127,9 +153,13 @@ public class StatusBarPane extends HBox implements ThemeListener {
         if (session == null) {
             throw new IllegalArgumentException("GameSession must not be null");
         }
-        variantLabel.setText(session.getBoard() == null
-            ? "\u2014"
-            : session.getBoard().getVariantType().getDisplayName());
+        if (session.getBoard() == null) {
+            variantLabel.setText("\u2014");
+        } else if (session.getBoard().getVariantType() == VariantType.DIAGONAL) {
+            variantLabel.setText("Diagonal 9\u00D79");
+        } else {
+            variantLabel.setText(session.getBoard().getVariantType().getDisplayName());
+        }
         difficultyLabel.setText(session.getDifficulty() == null
             ? "\u2014"
             : session.getDifficulty().getDisplayName());
@@ -265,7 +295,7 @@ public class StatusBarPane extends HBox implements ThemeListener {
      */
     public void setMuted(boolean value) {
         muted = value;
-        muteButton.setText(muted ? "\uD83D\uDD07" : "\uD83D\uDD0A");
+        muteIcon.setContent(muted ? SOUND_MUTED_PATH : SOUND_ON_PATH);
         muteButton.setAccessibleText(muted ? "Unmute Sound" : "Mute Sound");
     }
 
@@ -323,21 +353,32 @@ public class StatusBarPane extends HBox implements ThemeListener {
         mistakesLabel.setStyle(labelStyle(48.0,
                 hasMistakes ? ThemeColorRole.ERROR_TEXT : ThemeColorRole.ACCENT)
                 + " -fx-font-weight: 800;");
-        backHomeButton.setStyle("-fx-background-color: " + palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT)
-            + "; -fx-text-fill: " + palette.getColor(ThemeColorRole.TEXT_PRIMARY)
-            + "; -fx-font-family: 'Manrope'; -fx-font-size: 26px; -fx-font-weight: 700;"
-            + " -fx-background-radius: 999; -fx-cursor: hand;");
-        redoButton.setStyle("-fx-background-color: " + palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT)
-            + "; -fx-text-fill: " + palette.getColor(ThemeColorRole.TEXT_PRIMARY)
-            + "; -fx-font-family: 'Manrope'; -fx-font-size: 24px; -fx-font-weight: 700;"
-            + " -fx-background-radius: 999; -fx-cursor: hand;");
-        muteButton.setStyle("-fx-background-color: " + palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT)
-            + "; -fx-text-fill: " + palette.getColor(ThemeColorRole.TEXT_PRIMARY)
-            + "; -fx-font-size: 22px; -fx-background-radius: 999; -fx-cursor: hand;");
+        String circleButtonStyle = "-fx-background-color: "
+            + palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT)
+            + "; -fx-background-radius: 999; -fx-padding: 0; -fx-cursor: hand;";
+        backHomeButton.setStyle(circleButtonStyle);
+        redoButton.setStyle(circleButtonStyle);
+        muteButton.setStyle(circleButtonStyle);
+        Color iconColor = Color.web(palette.getColor(ThemeColorRole.TEXT_PRIMARY));
+        backIcon.setStroke(iconColor);
+        redoIcon.setStroke(iconColor);
+        muteIcon.setStroke(iconColor);
     }
 
     private String labelStyle(double size, ThemeColorRole role) {
         return "-fx-font-family: 'Manrope'; -fx-font-size: " + size + "px; -fx-text-fill: "
                 + palette.getColor(role) + ";";
+    }
+
+    private static SVGPath createStrokeIcon(String svgData) {
+        SVGPath path = new SVGPath();
+        path.setContent(svgData);
+        path.setFill(Color.TRANSPARENT);
+        path.setStrokeWidth(2.2);
+        path.setStrokeLineCap(StrokeLineCap.ROUND);
+        path.setStrokeLineJoin(StrokeLineJoin.ROUND);
+        path.setScaleX(1.1);
+        path.setScaleY(1.1);
+        return path;
     }
 }

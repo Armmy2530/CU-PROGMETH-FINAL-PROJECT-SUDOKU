@@ -121,3 +121,21 @@ tasks.register<JavaExec>("runUiPreview") {
         )
     }
 }
+
+// Opens the interactive Demo & Cheat Showcase runner for instant testing of all features and animations.
+tasks.register<JavaExec>("runDemo") {
+    group = "application"
+    description = "Opens CP Sudoku with a Demo/Cheat toolbar to trigger every screen, theme, and animation"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("application.DemoShowcase")
+    doFirst {
+        jvmArgs(
+            "--module-path", configurations.runtimeClasspath.get().asPath,
+            "--add-modules", javafx.modules.joinToString(","),
+        )
+        val captureDir = project.findProperty("captureDir") as String?
+        if (!captureDir.isNullOrBlank()) {
+            args("--capture-dir=$captureDir")
+        }
+    }
+}

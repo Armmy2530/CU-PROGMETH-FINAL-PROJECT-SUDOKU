@@ -179,6 +179,30 @@ public class AppShell extends StackPane implements GameStateListener {
     }
 
     /**
+     * Returns the current {@link BoardCreatorView}, or null if not yet opened.
+     *
+     * @return creator view, or null
+     */
+    public BoardCreatorView getCreatorView() {
+        return creatorView;
+    }
+
+    /**
+     * Starts a game synchronously from an existing puzzle board and navigates to
+     * {@link SudokuPlayView}. Useful for deterministic demos and automated tests.
+     *
+     * @param puzzleBoard valid initial puzzle board
+     * @param difficulty  puzzle difficulty
+     */
+    public void startPuzzleImmediate(AbstractSudokuBoard puzzleBoard, Difficulty difficulty) {
+        this.activeVariant = puzzleBoard.getVariantType();
+        this.activeDifficulty = difficulty;
+        homeView.setThemePopupOpen(false);
+        session.startGameFromPuzzle(puzzleBoard, difficulty);
+        enterActivePlayView();
+    }
+
+    /**
      * Checks whether an in-progress ({@code PLAYING} or {@code PAUSED}) autosaved game exists.
      *
      * @return {@code true} if a resumable autosave file is available

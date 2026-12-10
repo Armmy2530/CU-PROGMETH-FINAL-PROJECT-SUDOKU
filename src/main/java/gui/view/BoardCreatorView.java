@@ -187,6 +187,17 @@ public class BoardCreatorView extends StackPane {
     }
 
     /**
+     * Refreshes the displayed creator grid and number-pad counts from the current session board
+     * and runs validation so the status banner and Play button reflect the latest clues.
+     */
+    public void refreshAndValidate() {
+        boardPane.setBoard(session.getBoard());
+        numberPad.updateRemainingCounts(session.getBoard().getRemainingDigitCounts());
+        applyAppearance(appearanceState);
+        runValidation();
+    }
+
+    /**
      * Applies the supplied {@link ThemeAppearanceState} across all creator UI elements.
      *
      * @param state active appearance state
