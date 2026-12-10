@@ -18,6 +18,7 @@ import javafx.animation.ScaleTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.CacheHint;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -45,11 +46,12 @@ public class HomeView extends StackPane {
 
     private static final double DESIGN_WIDTH = 1440.0;
     private static final double DESIGN_HEIGHT = 1024.0;
-    private static final double MODAL_BLUR_RADIUS = 14.0;
+    private static final double HALF_RES_BLUR_RADIUS = 7.5;
     private static final Duration PRESS_ANIM_DURATION = Duration.millis(110);
 
     private final Pane canvas = new Pane();
     private final Pane homeContentLayer = new Pane();
+    private final ImageView blurredBackdropView = new ImageView();
     private final Group scaled;
     private final ImageView cpBackground = UiStyles.image("background-cp", DESIGN_WIDTH, DESIGN_HEIGHT);
     private final ImageView customBackground = new ImageView();
@@ -106,6 +108,18 @@ public class HomeView extends StackPane {
         homeContentLayer.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
         homeContentLayer.setClip(new Rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT));
 
+        blurredBackdropView.setFitWidth(DESIGN_WIDTH);
+        blurredBackdropView.setFitHeight(DESIGN_HEIGHT);
+        blurredBackdropView.setPreserveRatio(false);
+        blurredBackdropView.setSmooth(true);
+        blurredBackdropView.setMouseTransparent(true);
+        blurredBackdropView.setEffect(new GaussianBlur(HALF_RES_BLUR_RADIUS));
+        blurredBackdropView.setCache(true);
+        blurredBackdropView.setCacheHint(CacheHint.SPEED);
+        blurredBackdropView.setClip(new Rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT));
+        blurredBackdropView.setVisible(false);
+        blurredBackdropView.setManaged(false);
+
         configureBackgroundLayers();
         configureThemeModeButton();
         configureNormalBrand();
@@ -122,15 +136,12 @@ public class HomeView extends StackPane {
             puzzleCard,
             themeModeButton
         );
-        Runnable syncBlur = () -> {
-            boolean modalOpen = themePopup.isVisible() || howToPlayOverlay.isVisible();
-            homeContentLayer.setEffect(modalOpen ? new GaussianBlur(MODAL_BLUR_RADIUS) : null);
-        };
-        themePopup.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlur.run());
-        howToPlayOverlay.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlur.run());
+        themePopup.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlurredBackdrop());
+        howToPlayOverlay.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlurredBackdrop());
 
         canvas.getChildren().addAll(
             homeContentLayer,
+            blurredBackdropView,
             modalBackdrop,
             themePopup,
             howToPlayOverlay
@@ -330,6 +341,35 @@ public class HomeView extends StackPane {
         styleUtilityButtons();
         themePopup.syncFromState(state);
         howToPlayOverlay.applyAppearance(state);
+        if (blurredBackdropView.isVisible()) {
+            captureBlurredBackdrop();
+        }
+    }
+
+    private void syncBlurredBackdrop() {
+        boolean modalOpen = themePopup.isVisible() || howToPlayOverlay.isVisible();
+        if (modalOpen) {
+            captureBlurredBackdrop();
+            blurredBackdropView.setVisible(true);
+            homeContentLayer.setVisible(false);
+        } else {
+            blurredBackdropView.setVisible(false);
+            blurredBackdropView.setImage(null);
+            homeContentLayer.setVisible(true);
+        }
+    }
+
+    private void captureBlurredBackdrop() {
+        if (getScene() == null) {
+            return;
+        }
+        boolean wasVisible = homeContentLayer.isVisible();
+        homeContentLayer.setVisible(true);
+        homeContentLayer.applyCss();
+        homeContentLayer.layout();
+        blurredBackdropView.setImage(
+            UiStyles.captureHalfResSnapshot(homeContentLayer, DESIGN_WIDTH, DESIGN_HEIGHT));
+        homeContentLayer.setVisible(wasVisible);
     }
 
     private void configureBackgroundLayers() {

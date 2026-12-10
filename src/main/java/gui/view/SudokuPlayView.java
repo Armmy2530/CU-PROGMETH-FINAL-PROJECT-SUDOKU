@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.CacheHint;
 import javafx.scene.Group;
 import javafx.scene.control.Label;
 import javafx.scene.effect.GaussianBlur;
@@ -44,10 +45,11 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
 
     private static final double DESIGN_WIDTH = 1440.0;
     private static final double DESIGN_HEIGHT = 1024.0;
-    private static final double MODAL_BLUR_RADIUS = 16.0;
+    private static final double HALF_RES_BLUR_RADIUS = 8.0;
 
     private final Pane canvas = new Pane();
     private final Pane playContentLayer = new Pane();
+    private final ImageView blurredBackdropView = new ImageView();
     private final Group scaled;
     private final ImageView background = UiStyles.image("background-cp", DESIGN_WIDTH, DESIGN_HEIGHT);
     private final ImageView customBackground = new ImageView();
@@ -99,6 +101,18 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         playContentLayer.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
         playContentLayer.setClip(new Rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT));
 
+        blurredBackdropView.setFitWidth(DESIGN_WIDTH);
+        blurredBackdropView.setFitHeight(DESIGN_HEIGHT);
+        blurredBackdropView.setPreserveRatio(false);
+        blurredBackdropView.setSmooth(true);
+        blurredBackdropView.setMouseTransparent(true);
+        blurredBackdropView.setEffect(new GaussianBlur(HALF_RES_BLUR_RADIUS));
+        blurredBackdropView.setCache(true);
+        blurredBackdropView.setCacheHint(CacheHint.SPEED);
+        blurredBackdropView.setClip(new Rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT));
+        blurredBackdropView.setVisible(false);
+        blurredBackdropView.setManaged(false);
+
         board = new BoardGridPane(session.getBoard(), palette);
         presentation = new BoardPresentationPane(board);
         numberPad = new NumberPadPane(palette);
@@ -148,15 +162,12 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
             hintBanner,
             celebrationOverlay
         );
-        Runnable syncBlur = () -> {
-            boolean modalOpen = gameOverlay.isVisible() || themePopup.isVisible();
-            playContentLayer.setEffect(modalOpen ? new GaussianBlur(MODAL_BLUR_RADIUS) : null);
-        };
-        gameOverlay.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlur.run());
-        themePopup.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlur.run());
+        gameOverlay.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlurredBackdrop());
+        themePopup.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlurredBackdrop());
 
         canvas.getChildren().addAll(
             playContentLayer,
+            blurredBackdropView,
             gameOverlay,
             themeBackdrop,
             themePopup
@@ -409,6 +420,35 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         place(gameOverlay, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
         gameOverlay.applyAppearance(state);
         themePopup.syncFromState(state);
+        if (blurredBackdropView.isVisible()) {
+            captureBlurredBackdrop();
+        }
+    }
+
+    private void syncBlurredBackdrop() {
+        boolean modalOpen = gameOverlay.isVisible() || themePopup.isVisible();
+        if (modalOpen) {
+            captureBlurredBackdrop();
+            blurredBackdropView.setVisible(true);
+            playContentLayer.setVisible(false);
+        } else {
+            blurredBackdropView.setVisible(false);
+            blurredBackdropView.setImage(null);
+            playContentLayer.setVisible(true);
+        }
+    }
+
+    private void captureBlurredBackdrop() {
+        if (getScene() == null) {
+            return;
+        }
+        boolean wasVisible = playContentLayer.isVisible();
+        playContentLayer.setVisible(true);
+        playContentLayer.applyCss();
+        playContentLayer.layout();
+        blurredBackdropView.setImage(
+            UiStyles.captureHalfResSnapshot(playContentLayer, DESIGN_WIDTH, DESIGN_HEIGHT));
+        playContentLayer.setVisible(wasVisible);
     }
 
     /**

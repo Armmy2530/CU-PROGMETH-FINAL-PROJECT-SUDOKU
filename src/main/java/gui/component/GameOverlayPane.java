@@ -18,6 +18,7 @@ import javafx.animation.ScaleTransition;
 import javafx.animation.TranslateTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.CacheHint;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
@@ -448,26 +449,29 @@ public class GameOverlayPane extends StackPane {
 
         if (activeKind == OverlayKind.WON) {
             double[][] sparkles = {
-                {150, 220, 74}, {310, 350, 62}, {180, 580, 68}, {340, 780, 60},
-                {1060, 210, 72}, {1260, 340, 64}, {1100, 520, 58}, {1270, 760, 70}
+                {150, 220, 72}, {320, 380, 62}, {210, 620, 66},
+                {1080, 210, 70}, {1260, 360, 62}, {1220, 560, 64}
             };
             for (int i = 0; i < sparkles.length; i++) {
                 Node burst = CpArtwork.createSparkleBurst(sparkles[i][2], (i % 2 == 0) ? accent : olive);
                 burst.setLayoutX(sparkles[i][0]);
                 burst.setLayoutY(sparkles[i][1]);
+                cacheNode(burst, CacheHint.SCALE);
                 decorationLayer.getChildren().add(burst);
-                pulseLoop(burst, Duration.millis(i * 140.0));
+                pulseLoop(burst, Duration.millis(i * 150.0));
             }
             if (cp) {
                 Node salad = CpArtwork.createTossedSaladBowl(215);
                 salad.setLayoutX(220);
                 salad.setLayoutY(695);
+                cacheNode(salad, CacheHint.SPEED);
                 decorationLayer.getChildren().add(salad);
-                bobLoop(salad, -14);
+                bobLoop(salad, -12);
 
                 Node laptop = CpArtwork.createLaptopCongrats(350, 245);
                 laptop.setLayoutX(970);
                 laptop.setLayoutY(665);
+                cacheNode(laptop, CacheHint.SPEED);
                 decorationLayer.getChildren().add(laptop);
                 bobLoop(laptop, -10);
 
@@ -478,6 +482,7 @@ public class GameOverlayPane extends StackPane {
             Node cryingSalad = CpArtwork.createCryingSaladBowl(110);
             cryingSalad.setLayoutX(434);
             cryingSalad.setLayoutY(262);
+            cacheNode(cryingSalad, CacheHint.SPEED);
             foregroundLayer.getChildren().add(cryingSalad);
             bobLoop(cryingSalad, -6);
 
@@ -488,6 +493,7 @@ public class GameOverlayPane extends StackPane {
                 Node leftProf = CpArtwork.createProfessorWave(315);
                 leftProf.setLayoutX(118);
                 leftProf.setLayoutY(490);
+                cacheNode(leftProf, CacheHint.ROTATE);
                 decorationLayer.getChildren().add(leftProf);
                 swayAndBobLoop(leftProf, -3.5, 3.5, -10);
 
@@ -496,6 +502,7 @@ public class GameOverlayPane extends StackPane {
                 rightProf.setLayoutX(1155);
                 rightProf.setLayoutY(725);
                 rightProf.setOpacity(0.58);
+                cacheNode(rightProf, CacheHint.ROTATE);
                 decorationLayer.getChildren().add(rightProf);
                 swayAndBobLoop(rightProf, 3.0, -3.0, -7);
 
@@ -508,24 +515,23 @@ public class GameOverlayPane extends StackPane {
 
     private void spawnFallingLettuceConfetti() {
         double[][] leaves = {
-            {120, -40, 38, 0}, {260, -40, 32, 350}, {380, -40, 34, 700},
-            {170, -40, 30, 1100}, {410, -40, 36, 1500},
-            {995, -40, 36, 200}, {1120, -40, 32, 550}, {1270, -40, 38, 900},
-            {1060, -40, 30, 1300}, {1320, -40, 34, 1700}
+            {130, -40, 38, 0}, {285, -40, 32, 480}, {410, -40, 34, 980},
+            {1005, -40, 36, 260}, {1165, -40, 32, 740}, {1300, -40, 36, 1240}
         };
         for (int i = 0; i < leaves.length; i++) {
             Node leaf = CpArtwork.createFallingLettuceLeaf(leaves[i][2]);
             leaf.setLayoutX(leaves[i][0]);
             leaf.setLayoutY(leaves[i][1]);
+            cacheNode(leaf, CacheHint.ROTATE);
             decorationLayer.getChildren().add(leaf);
 
-            TranslateTransition fall = new TranslateTransition(Duration.millis(2600 + (i * 160.0)), leaf);
+            TranslateTransition fall = new TranslateTransition(Duration.millis(2700 + (i * 220.0)), leaf);
             fall.setFromY(0);
             fall.setToY(DESIGN_HEIGHT + 120);
             fall.setInterpolator(Interpolator.LINEAR);
             fall.setCycleCount(Animation.INDEFINITE);
 
-            RotateTransition spin = new RotateTransition(Duration.millis(1900 + (i * 120.0)), leaf);
+            RotateTransition spin = new RotateTransition(Duration.millis(2000 + (i * 160.0)), leaf);
             spin.setFromAngle(i % 2 == 0 ? -25 : 25);
             spin.setToAngle(i % 2 == 0 ? 335 : -335);
             spin.setInterpolator(Interpolator.LINEAR);
@@ -539,11 +545,10 @@ public class GameOverlayPane extends StackPane {
 
     private void spawnRainStreaks() {
         double[][] drops = {
-            {110, 40, 26}, {240, 180, 32}, {350, 90, 24}, {180, 420, 30},
-            {420, 300, 28}, {90, 620, 26}, {310, 560, 34}, {440, 740, 28},
-            {990, 60, 30}, {1120, 200, 28}, {1260, 110, 32}, {1360, 290, 26},
-            {1030, 440, 34}, {1180, 520, 28}, {1310, 610, 30}, {1080, 760, 26},
-            {1240, 810, 32}, {210, 820, 28}
+            {120, 60, 28}, {270, 210, 32}, {390, 110, 26},
+            {170, 470, 30}, {340, 620, 32}, {220, 810, 28},
+            {1010, 80, 30}, {1170, 220, 28}, {1320, 130, 32},
+            {1060, 460, 32}, {1240, 580, 28}, {1130, 790, 30}
         };
         Color rainColor = appearanceState.isDarkSurface()
             ? Color.web("#9EB4C7", 0.55)
@@ -556,6 +561,7 @@ public class GameOverlayPane extends StackPane {
             drop.setStroke(rainColor);
             drop.setStrokeWidth(2.2);
             drop.setStrokeLineCap(StrokeLineCap.ROUND);
+            cacheNode(drop, CacheHint.SPEED);
             decorationLayer.getChildren().add(drop);
 
             TranslateTransition fall = new TranslateTransition(Duration.millis(950 + ((i % 4) * 140.0)), drop);
@@ -572,15 +578,15 @@ public class GameOverlayPane extends StackPane {
 
     private void spawnSunsetOceanWaves() {
         double[][] ripples = {
-            {60, 720, 210}, {320, 760, 180}, {1020, 735, 220}, {1220, 780, 170},
-            {120, 825, 260}, {390, 865, 160}, {970, 835, 240}, {1190, 880, 190},
-            {50, 915, 290}, {340, 955, 210}, {990, 930, 270}, {1210, 975, 180}
+            {70, 730, 220}, {320, 785, 180}, {1010, 745, 220}, {1210, 800, 175},
+            {115, 855, 260}, {980, 865, 245}, {65, 935, 285}, {1060, 950, 250}
         };
         for (int i = 0; i < ripples.length; i++) {
             Rectangle wave = new Rectangle(ripples[i][0], ripples[i][1], ripples[i][2], 5.0);
             wave.setArcWidth(5.0);
             wave.setArcHeight(5.0);
             wave.setFill(Color.web("#FFF4E6", 0.34));
+            cacheNode(wave, CacheHint.SPEED);
             decorationLayer.getChildren().add(wave);
 
             TranslateTransition drift = new TranslateTransition(Duration.millis(2200 + ((i % 3) * 450.0)), wave);
@@ -622,14 +628,14 @@ public class GameOverlayPane extends StackPane {
         inhale.setRotate(-24);
 
         quotePane.getChildren().addAll(lines, inhale);
+        cacheNode(quotePane, CacheHint.SPEED);
         return quotePane;
     }
 
     private Label styledQuoteLine(String text, int fontSize, String weight) {
         Label label = new Label(text);
         label.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: " + fontSize + "px;"
-            + " -fx-font-weight: " + weight + "; -fx-text-fill: #24323F;"
-            + " -fx-effect: dropshadow(gaussian, rgba(255,244,232,0.75), 6, 0.35, 0, 1);");
+            + " -fx-font-weight: " + weight + "; -fx-text-fill: #1E2B37;");
         return label;
     }
 
@@ -638,6 +644,7 @@ public class GameOverlayPane extends StackPane {
         card.setTranslateY(36.0);
         card.setScaleX(0.95);
         card.setScaleY(0.95);
+        cacheNode(card, CacheHint.SPEED);
 
         FadeTransition fade = new FadeTransition(Duration.millis(220), card);
         fade.setFromValue(0.0);
@@ -654,8 +661,14 @@ public class GameOverlayPane extends StackPane {
         scale.setToY(1.0);
 
         ParallelTransition entrance = new ParallelTransition(fade, slideUp, scale);
+        entrance.setOnFinished(event -> card.setCache(false));
         activeAnimations.add(entrance);
         entrance.play();
+    }
+
+    private static void cacheNode(Node node, CacheHint hint) {
+        node.setCache(true);
+        node.setCacheHint(hint);
     }
 
     private void swayAndBobLoop(Node node, double fromDeg, double toDeg, double deltaY) {

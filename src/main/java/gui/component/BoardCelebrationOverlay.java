@@ -13,6 +13,7 @@ import javafx.animation.RotateTransition;
 import javafx.animation.ScaleTransition;
 import javafx.animation.SequentialTransition;
 import javafx.animation.TranslateTransition;
+import javafx.scene.CacheHint;
 import javafx.scene.Node;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
@@ -80,6 +81,8 @@ public class BoardCelebrationOverlay extends Pane {
         sparkle.setOpacity(0.0);
         sparkle.setScaleX(0.35);
         sparkle.setScaleY(0.35);
+        sparkle.setCache(true);
+        sparkle.setCacheHint(CacheHint.SCALE);
         getChildren().add(sparkle);
 
         FadeTransition fadeIn = new FadeTransition(Duration.millis(200), sparkle);
@@ -113,6 +116,8 @@ public class BoardCelebrationOverlay extends Pane {
         mascot.setOpacity(0.0);
         mascot.setScaleX(0.5);
         mascot.setScaleY(0.5);
+        mascot.setCache(true);
+        mascot.setCacheHint(CacheHint.SCALE_AND_ROTATE);
         getChildren().add(mascot);
 
         FadeTransition fadeIn = new FadeTransition(Duration.millis(220), mascot);
@@ -145,6 +150,8 @@ public class BoardCelebrationOverlay extends Pane {
         salad.setLayoutY(748);
         salad.setOpacity(0.0);
         salad.setTranslateY(40);
+        salad.setCache(true);
+        salad.setCacheHint(CacheHint.SPEED);
         getChildren().add(salad);
 
         FadeTransition fadeIn = new FadeTransition(Duration.millis(200), salad);

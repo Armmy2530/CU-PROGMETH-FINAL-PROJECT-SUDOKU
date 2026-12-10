@@ -5,12 +5,19 @@ package gui.theme;
 
 import java.net.URL;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
+import javafx.scene.SnapshotParameters;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
+import javafx.scene.transform.Transform;
 import logic.theme.ThemeColorRole;
 import logic.theme.ThemePalette;
 import logic.theme.ThemePreset;
@@ -31,6 +38,7 @@ public final class UiStyles {
     public static final String HEADER_FONT = "Cormorant Garamond";
 
     private static final double LUMINANCE_DARK_THRESHOLD = 0.42;
+    private static final Map<String, Image> IMAGE_CACHE = new ConcurrentHashMap<>();
     private static boolean fontsLoaded;
 
     private UiStyles() {
@@ -75,12 +83,13 @@ public final class UiStyles {
      * @return configured mouse-transparent {@link ImageView}
      */
     public static ImageView image(String name, double width, double height) {
-        Image image = new Image(Objects.requireNonNull(
-            UiStyles.class.getResource("/images/ui/" + name + ".png"), name).toExternalForm());
+        Image image = IMAGE_CACHE.computeIfAbsent(name, key -> new Image(Objects.requireNonNull(
+            UiStyles.class.getResource("/images/ui/" + key + ".png"), key).toExternalForm()));
         ImageView view = new ImageView(image);
         view.setFitWidth(width);
         view.setFitHeight(height);
         view.setPreserveRatio(true);
+        view.setSmooth(true);
         view.setMouseTransparent(true);
         return view;
     }
@@ -94,16 +103,44 @@ public final class UiStyles {
      * @return {@link Optional} containing the configured {@link ImageView}, or empty if absent
      */
     public static Optional<ImageView> optionalImage(String name, double width, double height) {
-        URL resource = UiStyles.class.getResource("/images/ui/" + name + ".png");
-        if (resource == null) {
-            return Optional.empty();
+        Image cached = IMAGE_CACHE.get(name);
+        if (cached == null) {
+            URL resource = UiStyles.class.getResource("/images/ui/" + name + ".png");
+            if (resource == null) {
+                return Optional.empty();
+            }
+            cached = IMAGE_CACHE.computeIfAbsent(name, key -> new Image(resource.toExternalForm()));
         }
-        ImageView view = new ImageView(new Image(resource.toExternalForm()));
+        ImageView view = new ImageView(cached);
         view.setFitWidth(width);
         view.setFitHeight(height);
         view.setPreserveRatio(true);
+        view.setSmooth(true);
         view.setMouseTransparent(true);
         return Optional.of(view);
+    }
+
+    /**
+     * Captures a half-resolution ({@code 0.5x}) snapshot of {@code source} for cheap, single-pass
+     * cached modal background blur without re-blurring live nodes every animation frame.
+     *
+     * @param source       node to capture
+     * @param designWidth  logical width of {@code source}
+     * @param designHeight logical height of {@code source}
+     * @return half-resolution {@link WritableImage}
+     */
+    public static WritableImage captureHalfResSnapshot(
+            Node source,
+            double designWidth,
+            double designHeight) {
+        double scaledW = designWidth * 0.5;
+        double scaledH = designHeight * 0.5;
+        SnapshotParameters params = new SnapshotParameters();
+        params.setTransform(Transform.scale(0.5, 0.5));
+        params.setViewport(new Rectangle2D(0, 0, scaledW, scaledH));
+        int width = Math.max(1, (int) Math.round(scaledW));
+        int height = Math.max(1, (int) Math.round(scaledH));
+        return source.snapshot(params, new WritableImage(width, height));
     }
 
     /**
