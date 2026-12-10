@@ -455,30 +455,30 @@ public class DemoShowcase extends Application {
         // CP Finish! animation frames
         ms += 100;
         script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> cheatWinOverlay()));
+        ms += 350;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
+            e -> saveNodePng(shell, outputDir.resolve("10_cp_finish_win.png"))));
         for (int i = 0; i < 18; i++) {
             final int idx = frameIndex++;
-            ms += 85;
+            ms += 110;
             script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
                 Path framePath = outputDir.resolve(String.format("anim_frames/frame_%03d.png", idx));
                 saveNodePng(shell, framePath);
-                if (idx == 35) {
-                    saveNodePng(shell, outputDir.resolve("10_cp_finish_win.png"));
-                }
             }));
         }
 
         // CP Lose animation frames
         ms += 100;
         script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> cheatLoseOverlay()));
+        ms += 350;
+        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
+            e -> saveNodePng(shell, outputDir.resolve("11_cp_lose_overlay.png"))));
         for (int i = 0; i < 18; i++) {
             final int idx = frameIndex++;
-            ms += 85;
+            ms += 110;
             script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
                 Path framePath = outputDir.resolve(String.format("anim_frames/frame_%03d.png", idx));
                 saveNodePng(shell, framePath);
-                if (idx == 52) {
-                    saveNodePng(shell, outputDir.resolve("11_cp_lose_overlay.png"));
-                }
             }));
         }
 

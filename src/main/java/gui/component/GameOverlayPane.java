@@ -441,26 +441,29 @@ public class GameOverlayPane extends StackPane {
                 bobLoop(laptop, -10);
             }
         } else if ((activeKind == OverlayKind.LOST) && cp) {
-            Node leftProf = CpArtwork.createProfessorWave(240);
-            leftProf.setLayoutX(130);
+            Node leftProf = CpArtwork.createProfessorWave(260);
+            leftProf.setLayoutX(108);
             leftProf.setLayoutY(360);
             decorationLayer.getChildren().add(leftProf);
             bobLoop(leftProf, -10);
 
-            Node rightProf = CpArtwork.createProfessorWave(170);
-            rightProf.setLayoutX(1160);
-            rightProf.setLayoutY(600);
-            rightProf.setOpacity(0.85);
+            Node rightProf = CpArtwork.createProfessorCalm(200);
+            rightProf.setLayoutX(1135);
+            rightProf.setLayoutY(610);
             decorationLayer.getChildren().add(rightProf);
             bobLoop(rightProf, -8);
 
             Label quote = new Label(CP_LOSE_QUOTE);
-            quote.setLayoutX(995);
-            quote.setLayoutY(285);
+            quote.setLayoutX(985);
+            quote.setLayoutY(265);
             quote.setWrapText(true);
-            quote.setPrefWidth(390);
-            quote.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 28px; -fx-font-weight: 800;"
-                + " -fx-text-fill: #243746; -fx-line-spacing: 10;");
+            quote.setPrefWidth(395);
+            quote.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 26px; -fx-font-weight: 800;"
+                + " -fx-text-fill: #243746; -fx-line-spacing: 8;"
+                + " -fx-background-color: rgba(255,248,238,0.78); -fx-background-radius: 22;"
+                + " -fx-border-color: rgba(216,154,108,0.65); -fx-border-radius: 22;"
+                + " -fx-border-width: 2; -fx-padding: 20 24;"
+                + " -fx-effect: dropshadow(gaussian, rgba(40,28,18,0.14), 16, 0.1, 0, 6);");
             decorationLayer.getChildren().add(quote);
         }
     }

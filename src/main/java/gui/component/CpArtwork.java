@@ -15,8 +15,11 @@ import javafx.scene.shape.ArcType;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Ellipse;
 import javafx.scene.shape.Line;
+import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
+import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.shape.StrokeLineJoin;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 
@@ -295,11 +298,11 @@ public final class CpArtwork {
     public static Node createProfessorThumbsUp(double size) {
         return UiStyles.optionalImage("prof-thumbsup", size, size)
             .<Node>map(view -> view)
-            .orElseGet(() -> buildVectorProfessorSticker(size, "\uD83D\uDC4D", "#7E8A6D"));
+            .orElseGet(() -> buildVectorProfessorSticker(size, ProfessorPose.THUMBS_UP, "#7E8A6D"));
     }
 
     /**
-     * Builds the waving CP mascot sticker shown on {@code CP Play - Lose}.
+     * Builds the waving CP professor sticker shown on the left side of {@code CP Play - Lose}.
      *
      * @param size badge diameter
      * @return mascot sticker node
@@ -307,7 +310,19 @@ public final class CpArtwork {
     public static Node createProfessorWave(double size) {
         return UiStyles.optionalImage("prof-wave", size, size)
             .<Node>map(view -> view)
-            .orElseGet(() -> buildVectorProfessorSticker(size, "\uD83D\uDC4B", "#D89A6C"));
+            .orElseGet(() -> buildVectorProfessorSticker(size, ProfessorPose.WAVE, "#D89A6C"));
+    }
+
+    /**
+     * Builds the calm-breathing CP professor sticker shown on the right side of {@code CP Play - Lose}.
+     *
+     * @param size badge diameter
+     * @return mascot sticker node
+     */
+    public static Node createProfessorCalm(double size) {
+        return UiStyles.optionalImage("prof-lose-right", size, size)
+            .<Node>map(view -> view)
+            .orElseGet(() -> buildVectorProfessorSticker(size, ProfessorPose.CALM_BREATHE, "#8B95B2"));
     }
 
     /**
@@ -409,44 +424,254 @@ public final class CpArtwork {
         return pane;
     }
 
-    private static Node buildVectorProfessorSticker(double size, String gesture, String ringHex) {
-        Pane pane = new Pane();
-        pane.setPrefSize(size, size);
-        pane.setMinSize(size, size);
-        pane.setMaxSize(size, size);
-        pane.setMouseTransparent(true);
+    private enum ProfessorPose {
+        THUMBS_UP,
+        WAVE,
+        CALM_BREATHE
+    }
+
+    private static Node buildVectorProfessorSticker(double size, ProfessorPose pose, String ringHex) {
+        Pane root = new Pane();
+        root.setPrefSize(size, size);
+        root.setMinSize(size, size);
+        root.setMaxSize(size, size);
+        root.setMouseTransparent(true);
 
         double s = size / 140.0;
+        Color ink = Color.web("#3D2C20");
+        Color skin = Color.web("#F3CFB0");
+        Color skinShade = Color.web("#E3B48F");
+        Color hair = Color.web("#3A2B24");
+        String shirtHex = switch (pose) {
+            case THUMBS_UP -> "#5E7358";
+            case WAVE -> "#4F6B88";
+            case CALM_BREATHE -> "#7C5D6D";
+        };
+
+        // Soft backdrop circle with inner warm tint
         Circle badge = new Circle(70 * s, 70 * s, 62 * s, Color.web("#FFF8EE"));
         badge.setStroke(Color.web(ringHex));
-        badge.setStrokeWidth(4.0 * s);
+        badge.setStrokeWidth(4.2 * s);
 
-        Circle face = new Circle(70 * s, 68 * s, 36 * s, Color.web("#F3D0B2"));
-        face.setStroke(Color.web("#4A3728"));
-        face.setStrokeWidth(2.4 * s);
+        // Portrait group clipped cleanly to the inner circle
+        Pane portrait = new Pane();
+        portrait.setPrefSize(size, size);
+        portrait.setClip(new Circle(70 * s, 70 * s, 60 * s));
 
-        // Friendly round glasses
-        Circle lensL = new Circle(56 * s, 64 * s, 11 * s, Color.TRANSPARENT);
-        Circle lensR = new Circle(84 * s, 64 * s, 11 * s, Color.TRANSPARENT);
-        Line bridge = new Line(67 * s, 64 * s, 73 * s, 64 * s);
-        for (javafx.scene.shape.Shape shape : new javafx.scene.shape.Shape[] {lensL, lensR, bridge}) {
-            shape.setStroke(Color.web("#4A3728"));
-            shape.setStrokeWidth(2.4 * s);
+        // Subtle inner backdrop glow
+        Circle innerHalo = new Circle(70 * s, 68 * s, 56 * s,
+            pose == ProfessorPose.CALM_BREATHE ? Color.web("#F1EDF5") : Color.web("#FBF1E2"));
+
+        // Shoulders & collared CP professor shirt
+        Ellipse shoulders = new Ellipse(70 * s, 128 * s, 46 * s, 28 * s);
+        shoulders.setFill(Color.web(shirtHex));
+        shoulders.setStroke(ink);
+        shoulders.setStrokeWidth(2.4 * s);
+
+        // Shirt collar V-neck
+        Polygon collar = new Polygon(
+            56 * s, 102 * s,
+            70 * s, 118 * s,
+            84 * s, 102 * s
+        );
+        collar.setFill(Color.web("#FFFFFF"));
+        collar.setStroke(ink);
+        collar.setStrokeWidth(1.8 * s);
+
+        // Neck
+        Rectangle neck = new Rectangle(61 * s, 88 * s, 18 * s, 20 * s);
+        neck.setArcWidth(8 * s);
+        neck.setArcHeight(8 * s);
+        neck.setFill(skinShade);
+        neck.setStroke(ink);
+        neck.setStrokeWidth(2.0 * s);
+
+        // Back hair volume behind head
+        Ellipse backHair = new Ellipse(70 * s, 52 * s, 32 * s, 28 * s);
+        backHair.setFill(hair);
+
+        // Ears
+        Circle earL = new Circle(41 * s, 64 * s, 6.2 * s, skin);
+        Circle earR = new Circle(99 * s, 64 * s, 6.2 * s, skin);
+        for (Circle ear : new Circle[] {earL, earR}) {
+            ear.setStroke(ink);
+            ear.setStrokeWidth(2.0 * s);
         }
 
-        // Big smile
-        Arc smile = new Arc(70 * s, 77 * s, 14 * s, 10 * s, 195, 150);
-        smile.setType(ArcType.CHORD);
-        smile.setFill(Color.WHITE);
-        smile.setStroke(Color.web("#4A3728"));
-        smile.setStrokeWidth(2.0 * s);
+        // Head shape (warm rounded oval)
+        Ellipse face = new Ellipse(70 * s, 63 * s, 28.5 * s, 31.5 * s);
+        face.setFill(skin);
+        face.setStroke(ink);
+        face.setStrokeWidth(2.4 * s);
 
-        Label hand = new Label(gesture);
-        hand.setLayoutX(88 * s);
-        hand.setLayoutY(86 * s);
-        hand.setStyle("-fx-font-size: " + Math.round(32 * s) + "px;");
+        // Neat combed top hair & side swoop
+        Arc hairCap = new Arc(70 * s, 52 * s, 29.5 * s, 24 * s, 12, 156);
+        hairCap.setType(ArcType.CHORD);
+        hairCap.setFill(hair);
+        hairCap.setStroke(ink);
+        hairCap.setStrokeWidth(1.8 * s);
 
-        pane.getChildren().addAll(badge, face, lensL, lensR, bridge, smile, hand);
-        return pane;
+        Ellipse hairSwoop = new Ellipse(57 * s, 39 * s, 17 * s, 9 * s);
+        hairSwoop.setRotate(-14);
+        hairSwoop.setFill(hair);
+
+        // Rosy cheeks
+        Ellipse cheekL = new Ellipse(52 * s, 72 * s, 5.2 * s, 3.0 * s);
+        Ellipse cheekR = new Ellipse(88 * s, 72 * s, 5.2 * s, 3.0 * s);
+        cheekL.setFill(Color.web("#E8927C", 0.45));
+        cheekR.setFill(Color.web("#E8927C", 0.45));
+
+        // Eyebrows
+        Arc browL = new Arc(57 * s, 53 * s, 7.5 * s, 3.0 * s, 15, 150);
+        Arc browR = new Arc(83 * s, 53 * s, 7.5 * s, 3.0 * s, 15, 150);
+        for (Arc brow : new Arc[] {browL, browR}) {
+            brow.setType(ArcType.OPEN);
+            brow.setFill(Color.TRANSPARENT);
+            brow.setStroke(hair);
+            brow.setStrokeWidth(2.0 * s);
+            brow.setStrokeLineCap(StrokeLineCap.ROUND);
+        }
+
+        // Round glasses with subtle reflection tint
+        Circle lensL = new Circle(57 * s, 62 * s, 9.5 * s, Color.web("#FFFFFF", 0.35));
+        Circle lensR = new Circle(83 * s, 62 * s, 9.5 * s, Color.web("#FFFFFF", 0.35));
+        Line bridge = new Line(66.5 * s, 62 * s, 73.5 * s, 62 * s);
+        Line templeL = new Line(41.5 * s, 61 * s, 47.5 * s, 62 * s);
+        Line templeR = new Line(92.5 * s, 62 * s, 98.5 * s, 61 * s);
+        for (javafx.scene.shape.Shape shape : new javafx.scene.shape.Shape[] {
+            lensL, lensR, bridge, templeL, templeR
+        }) {
+            shape.setStroke(ink);
+            shape.setStrokeWidth(2.1 * s);
+        }
+
+        // Nose
+        Arc nose = new Arc(70 * s, 69 * s, 2.6 * s, 2.2 * s, 200, 140);
+        nose.setType(ArcType.OPEN);
+        nose.setFill(Color.TRANSPARENT);
+        nose.setStroke(Color.web("#A87756"));
+        nose.setStrokeWidth(1.7 * s);
+
+        portrait.getChildren().addAll(
+            innerHalo, shoulders, collar, neck, backHair, earL, earR,
+            face, hairCap, hairSwoop, cheekL, cheekR, browL, browR,
+            lensL, lensR, bridge, templeL, templeR, nose
+        );
+
+        // Eyes & Mouth tailored to pose
+        if (pose == ProfessorPose.CALM_BREATHE) {
+            // Closed serene eyes matching "หลับตา หลับตา แล้วก็... แล้วค่อยคิด"
+            Arc eyeL = new Arc(57 * s, 63 * s, 5.2 * s, 3.2 * s, 195, 150);
+            Arc eyeR = new Arc(83 * s, 63 * s, 5.2 * s, 3.2 * s, 195, 150);
+            for (Arc eye : new Arc[] {eyeL, eyeR}) {
+                eye.setType(ArcType.OPEN);
+                eye.setFill(Color.TRANSPARENT);
+                eye.setStroke(ink);
+                eye.setStrokeWidth(2.2 * s);
+                eye.setStrokeLineCap(StrokeLineCap.ROUND);
+            }
+            Arc calmSmile = new Arc(70 * s, 77 * s, 8.5 * s, 5.2 * s, 200, 140);
+            calmSmile.setType(ArcType.OPEN);
+            calmSmile.setFill(Color.TRANSPARENT);
+            calmSmile.setStroke(ink);
+            calmSmile.setStrokeWidth(2.2 * s);
+            calmSmile.setStrokeLineCap(StrokeLineCap.ROUND);
+            portrait.getChildren().addAll(eyeL, eyeR, calmSmile);
+        } else {
+            // Bright friendly eyes with highlights
+            Circle pupilL = new Circle(57 * s, 62 * s, 2.9 * s, ink);
+            Circle pupilR = new Circle(83 * s, 62 * s, 2.9 * s, ink);
+            Circle glintL = new Circle(58 * s, 61 * s, 1.0 * s, Color.WHITE);
+            Circle glintR = new Circle(84 * s, 61 * s, 1.0 * s, Color.WHITE);
+            Arc smile = new Arc(70 * s, 75 * s, 11 * s, 7.5 * s, 195, 150);
+            smile.setType(ArcType.CHORD);
+            smile.setFill(Color.WHITE);
+            smile.setStroke(ink);
+            smile.setStrokeWidth(2.0 * s);
+            portrait.getChildren().addAll(pupilL, pupilR, glintL, glintR, smile);
+        }
+
+        // Vector gesture badge in bottom-right corner (replaces missing OS emoji)
+        Node gestureBadge = createProfessorGestureBadge(pose, s, ringHex, ink, skin);
+        root.getChildren().addAll(badge, portrait, gestureBadge);
+        return root;
+    }
+
+    private static Node createProfessorGestureBadge(
+            ProfessorPose pose,
+            double s,
+            String ringHex,
+            Color ink,
+            Color skin) {
+        Pane badge = new Pane();
+        badge.setMouseTransparent(true);
+
+        double cx = 108 * s;
+        double cy = 104 * s;
+        Circle pill = new Circle(cx, cy, 21 * s, Color.web("#FFFDF9"));
+        pill.setStroke(Color.web(ringHex));
+        pill.setStrokeWidth(2.8 * s);
+        badge.getChildren().add(pill);
+
+        if (pose == ProfessorPose.THUMBS_UP) {
+            // Crisp vector thumbs-up hand
+            Rectangle cuff = new Rectangle(cx - 12 * s, cy - 2 * s, 6 * s, 12 * s);
+            cuff.setArcWidth(3 * s);
+            cuff.setArcHeight(3 * s);
+            cuff.setFill(Color.web("#5E7358"));
+            cuff.setStroke(ink);
+            cuff.setStrokeWidth(1.6 * s);
+
+            SVGPath thumb = new SVGPath();
+            thumb.setContent("M -6 -2 L -2 -10 C -1 -12 2 -12 3 -9 L 2 -3 L 9 -3 "
+                + "C 11 -3 12 -1 11 1 L 10 8 C 9.5 10 8 11 6 11 L -6 11 Z");
+            thumb.setFill(skin);
+            thumb.setStroke(ink);
+            thumb.setStrokeWidth(1.7);
+            thumb.setStrokeLineJoin(StrokeLineJoin.ROUND);
+            thumb.setScaleX(s);
+            thumb.setScaleY(s);
+            thumb.setLayoutX(cx);
+            thumb.setLayoutY(cy);
+            badge.getChildren().addAll(cuff, thumb);
+        } else if (pose == ProfessorPose.WAVE) {
+            // Open waving hand + motion arcs
+            SVGPath hand = new SVGPath();
+            hand.setContent("M -7 10 L -9 -1 C -9 -3 -6 -3 -5 -1 L -4 -8 C -4 -10 -1 -10 -1 -8 "
+                + "L 0 -10 C 1 -12 4 -11 3 -8 L 4 -7 C 6 -9 8 -7 7 -4 L 7 1 "
+                + "C 10 0 11 3 8 6 L 4 11 C 1 13 -5 13 -7 10 Z");
+            hand.setFill(skin);
+            hand.setStroke(ink);
+            hand.setStrokeWidth(1.6);
+            hand.setStrokeLineJoin(StrokeLineJoin.ROUND);
+            hand.setScaleX(s * 0.95);
+            hand.setScaleY(s * 0.95);
+            hand.setLayoutX(cx - 1 * s);
+            hand.setLayoutY(cy + 1 * s);
+
+            Arc waveArc = new Arc(cx + 8 * s, cy - 8 * s, 7 * s, 7 * s, 10, 75);
+            waveArc.setType(ArcType.OPEN);
+            waveArc.setFill(Color.TRANSPARENT);
+            waveArc.setStroke(Color.web(ringHex));
+            waveArc.setStrokeWidth(2.0 * s);
+            waveArc.setStrokeLineCap(StrokeLineCap.ROUND);
+            badge.getChildren().addAll(hand, waveArc);
+        } else {
+            // Calm breathing spiral / breeze lines ("ซู้ดดดด")
+            SVGPath breeze = new SVGPath();
+            breeze.setContent("M -10 -4 H 3 C 7 -4 7 -10 3 -10 C 0 -10 -1 -8 0 -7 "
+                + "M -11 2 H 7 C 11 2 11 8 7 8 C 4 8 3 6 4 5 "
+                + "M -7 7 H 1");
+            breeze.setFill(Color.TRANSPARENT);
+            breeze.setStroke(Color.web("#5B7491"));
+            breeze.setStrokeWidth(2.1);
+            breeze.setStrokeLineCap(StrokeLineCap.ROUND);
+            breeze.setScaleX(s);
+            breeze.setScaleY(s);
+            breeze.setLayoutX(cx);
+            breeze.setLayoutY(cy);
+            badge.getChildren().add(breeze);
+        }
+        return badge;
     }
 }
