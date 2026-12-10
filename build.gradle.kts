@@ -98,6 +98,49 @@ tasks.jar {
     archiveFileName = "${project.name}-${project.version}-with-sources.jar"
 }
 
+val detectedPlatformTag: String = run {
+    val override = project.findProperty("platformTag") as String?
+    if (!override.isNullOrBlank()) {
+        override
+    } else {
+        val os = System.getProperty("os.name").lowercase()
+        val arch = System.getProperty("os.arch").lowercase()
+        when {
+            os.contains("win") -> "windows"
+            os.contains("mac") || os.contains("darwin") ->
+                if (arch.contains("aarch64") || arch.contains("arm64")) "macos-arm64" else "macos-x64"
+            else -> if (arch.contains("aarch64") || arch.contains("arm64")) "linux-arm64" else "linux"
+        }
+    }
+}
+
+// Builds a self-contained runnable fat JAR bundling JavaFX runtime + native libs for the host OS.
+tasks.register<Jar>("fatJar") {
+    group = "build"
+    description = "Builds a runnable fat JAR with bundled JavaFX runtime for $detectedPlatformTag."
+    dependsOn(tasks.classes)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    archiveFileName.set("${project.name}-${project.version}-$detectedPlatformTag.jar")
+
+    from(sourceSets.main.get().output)
+    from(
+        configurations.runtimeClasspath.get()
+            .filter { it.name.endsWith(".jar") }
+            .map { zipTree(it) },
+    ) {
+        exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "module-info.class")
+    }
+
+    manifest {
+        attributes(
+            "Main-Class" to "application.Launcher",
+            "Implementation-Title" to "CP Sudoku Studio",
+            "Implementation-Version" to project.version.toString(),
+        )
+    }
+}
+
 tasks.javadoc {
     val javadocOptions = options as StandardJavadocDocletOptions
     javadocOptions.encoding = "UTF-8"
