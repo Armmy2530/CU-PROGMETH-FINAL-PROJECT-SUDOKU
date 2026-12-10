@@ -59,6 +59,7 @@ public class StatusBarPane extends HBox implements ThemeListener {
     private boolean paused;
     private boolean muted;
     private boolean hasMistakes;
+    private boolean bottomBorderVisible = true;
 
     /**
      * Creates the status bar; the controller supplies game and timer updates.
@@ -318,6 +319,19 @@ public class StatusBarPane extends HBox implements ThemeListener {
     }
 
     /**
+     * Controls whether this status bar draws its own bottom divider border. Full-bleed parent
+     * screens can hide it when rendering an edge-to-edge full-window divider instead.
+     *
+     * @param visible {@code true} to render the status bar's own bottom border
+     */
+    public void setBottomBorderVisible(boolean visible) {
+        this.bottomBorderVisible = visible;
+        if (palette != null) {
+            applyStyles();
+        }
+    }
+
+    /**
      * Updates the pause button state to reflect whether gameplay is paused.
      *
      * @param value {@code true} when paused
@@ -346,9 +360,10 @@ public class StatusBarPane extends HBox implements ThemeListener {
 
     private void applyStyles() {
         String controlFill = UiStyles.outerControlFill(palette);
-        setStyle("-fx-background-color: transparent"
-                + "; -fx-border-color: " + UiStyles.outerDividerColor(palette)
-                + "; -fx-border-width: 0 0 3 0;");
+        setStyle(bottomBorderVisible
+                ? "-fx-background-color: transparent; -fx-border-color: "
+                    + UiStyles.outerDividerColor(palette) + "; -fx-border-width: 0 0 3 0;"
+                : "-fx-background-color: transparent;");
         for (Label caption : captions) {
             caption.setStyle(labelStyle(25.0, ThemeColorRole.TEXT_PRIMARY));
         }

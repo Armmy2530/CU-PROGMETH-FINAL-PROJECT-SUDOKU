@@ -4,6 +4,7 @@
 package gui.component;
 
 import gui.theme.ThemeAppearanceState;
+import gui.theme.ThemeModeOption;
 import gui.theme.UiStyles;
 import java.util.Objects;
 import javafx.geometry.Insets;
@@ -16,6 +17,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.transform.Scale;
 import logic.theme.ThemeColorRole;
 import logic.theme.ThemePalette;
 
@@ -27,9 +29,12 @@ public class HowToPlayOverlay extends StackPane {
 
     private static final double DESIGN_WIDTH = 1440.0;
     private static final double DESIGN_HEIGHT = 1024.0;
+    private static final double CARD_WIDTH = 800.0;
+    private static final double CARD_HEIGHT = 650.0;
 
     private final Region backdrop = new Region();
     private final VBox card = new VBox(22);
+    private final Scale cardScale = new Scale(1.0, 1.0, 0.0, 0.0);
     private final Label titleLabel = new Label("How to Play & Shortcuts");
     private final Button closeButton = new Button("Got it");
     private final Label rulesHeader = new Label("Rules & Variants");
@@ -44,22 +49,25 @@ public class HowToPlayOverlay extends StackPane {
     private ThemeAppearanceState appearanceState = ThemeAppearanceState.defaultLight();
 
     /**
-     * Creates a hidden How-to-Play overlay covering the 1440x1024 canvas.
+     * Creates a hidden full-bleed How-to-Play overlay whose backdrop fills any window size
+     * while scaling its centered card proportionally to the 1440x1024 design frame.
      */
     public HowToPlayOverlay() {
         UiStyles.loadFonts();
-        setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        setMinSize(0, 0);
+        setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         setAlignment(Pos.CENTER);
 
-        backdrop.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        backdrop.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         backdrop.setOnMouseClicked(event -> hideDialog());
 
         card.setAlignment(Pos.TOP_LEFT);
         card.setPadding(new Insets(38, 44, 38, 44));
-        card.setMaxSize(800, 650);
-        card.setPrefSize(800, 650);
+        card.setMinSize(CARD_WIDTH, CARD_HEIGHT);
+        card.setMaxSize(CARD_WIDTH, CARD_HEIGHT);
+        card.setPrefSize(CARD_WIDTH, CARD_HEIGHT);
+        card.setManaged(false);
+        card.getTransforms().add(cardScale);
 
         rulesBody.setWrapText(true);
         rulesBody.setMinHeight(Region.USE_PREF_SIZE);
@@ -87,7 +95,22 @@ public class HowToPlayOverlay extends StackPane {
             footer
         );
         getChildren().addAll(backdrop, card);
+        widthProperty().addListener((obs, oldVal, newVal) -> fitCard());
+        heightProperty().addListener((obs, oldVal, newVal) -> fitCard());
         hideDialog();
+    }
+
+    private void fitCard() {
+        double w = getWidth();
+        double h = getHeight();
+        double factor = Math.min(w / DESIGN_WIDTH, h / DESIGN_HEIGHT);
+        if (factor > 0.0) {
+            cardScale.setX(factor);
+            cardScale.setY(factor);
+            double offsetX = (w - (CARD_WIDTH * factor)) * 0.5;
+            double offsetY = (h - (CARD_HEIGHT * factor)) * 0.5;
+            card.resizeRelocate(offsetX, offsetY, CARD_WIDTH, CARD_HEIGHT);
+        }
     }
 
     /**
@@ -122,11 +145,13 @@ public class HowToPlayOverlay extends StackPane {
         backdrop.setStyle(dark
             ? "-fx-background-color: rgba(16,12,9,0.74);"
             : "-fx-background-color: rgba(245,240,231,0.74);");
-        String cardBg = dark ? palette.getColor(ThemeColorRole.SURFACE) : "#F5F0E7";
-        String border = palette.getColor(ThemeColorRole.GRID_LINE);
+        boolean custom = state.getMode() == ThemeModeOption.CUSTOM;
+        String cardBg = (dark || custom) ? palette.getColor(ThemeColorRole.SURFACE) : "#F5F0E7";
+        String border = UiStyles.outerBorderColor(palette);
         String primary = palette.getColor(ThemeColorRole.TEXT_PRIMARY);
         String secondary = palette.getColor(ThemeColorRole.TEXT_SECONDARY);
         String accent = palette.getColor(ThemeColorRole.ACCENT);
+        String keyBg = UiStyles.outerControlFill(palette);
 
         card.setStyle("-fx-background-color: " + cardBg
             + "; -fx-background-radius: 26; -fx-border-color: " + border
@@ -147,7 +172,7 @@ public class HowToPlayOverlay extends StackPane {
                 label.setStyle(isKey
                     ? "-fx-font-family: 'Manrope'; -fx-font-size: 15px; -fx-font-weight: 800;"
                         + " -fx-text-fill: " + primary
-                        + "; -fx-background-color: " + palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT)
+                        + "; -fx-background-color: " + keyBg
                         + "; -fx-background-radius: 8; -fx-padding: 4 10;"
                     : "-fx-font-family: 'Manrope'; -fx-font-size: 15px; -fx-text-fill: "
                         + secondary + ";");

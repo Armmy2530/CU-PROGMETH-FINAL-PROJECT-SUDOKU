@@ -51,7 +51,6 @@ public class Main extends Application {
             shell.shutdown();
             Platform.exit();
         });
-        primaryStage.sizeToScene();
         primaryStage.centerOnScreen();
         primaryStage.show();
     }

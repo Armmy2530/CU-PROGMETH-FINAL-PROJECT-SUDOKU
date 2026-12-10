@@ -111,6 +111,7 @@ public class AppShell extends StackPane implements GameStateListener {
             }
         });
 
+        setMinSize(0.0, 0.0);
         getChildren().setAll(homeView);
     }
 

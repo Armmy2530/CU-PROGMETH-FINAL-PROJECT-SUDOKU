@@ -127,6 +127,45 @@ public final class UiStyles {
     }
 
     /**
+     * Applies a centered CSS-{@code cover} crop of {@code source} onto {@code target} so full-bleed
+     * background photos fill {@code targetWidth x targetHeight} cleanly at any window aspect ratio
+     * without stretching or letterbox margins.
+     *
+     * @param target       destination {@link ImageView}
+     * @param source       source {@link Image} (ignored if null)
+     * @param targetWidth  live viewport width in CSS pixels
+     * @param targetHeight live viewport height in CSS pixels
+     */
+    public static void applyCoverViewport(
+            ImageView target,
+            Image source,
+            double targetWidth,
+            double targetHeight) {
+        if ((target == null) || (source == null) || (targetWidth <= 0.0) || (targetHeight <= 0.0)) {
+            return;
+        }
+        if (target.getImage() != source) {
+            target.setImage(source);
+        }
+        double imageWidth = source.getWidth();
+        double imageHeight = source.getHeight();
+        if ((imageWidth > 0.0) && (imageHeight > 0.0)) {
+            double coverScale = Math.max(targetWidth / imageWidth, targetHeight / imageHeight);
+            double cropWidth = targetWidth / coverScale;
+            double cropHeight = targetHeight / coverScale;
+            target.setViewport(new Rectangle2D(
+                (imageWidth - cropWidth) / 2.0,
+                (imageHeight - cropHeight) / 2.0,
+                cropWidth,
+                cropHeight
+            ));
+        }
+        target.setFitWidth(targetWidth);
+        target.setFitHeight(targetHeight);
+        target.setPreserveRatio(false);
+    }
+
+    /**
      * Captures a half-resolution ({@code 0.5x}) snapshot of {@code source} for cheap, single-pass
      * cached modal background blur without re-blurring live nodes every animation frame.
      *

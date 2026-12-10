@@ -113,9 +113,8 @@ public class DemoShowcase extends Application {
             Scene scene = new Scene(shell, CAPTURE_WIDTH, CAPTURE_HEIGHT);
             stage.setTitle("CP Sudoku \u2014 Automated Capture");
             stage.setScene(scene);
-            stage.sizeToScene();
             stage.show();
-            runAutomatedCapture(Path.of(captureDirArg));
+            runAutomatedCapture(stage, Path.of(captureDirArg));
             return;
         }
 
@@ -125,7 +124,6 @@ public class DemoShowcase extends Application {
         stage.setMinWidth(720.0);
         stage.setMinHeight(512.0);
         stage.setScene(mainScene);
-        stage.sizeToScene();
         stage.centerOnScreen();
         stage.setOnCloseRequest(event -> {
             if (cheatStage != null) {
@@ -420,7 +418,7 @@ public class DemoShowcase extends Application {
     private record CaptureStep(long delayMs, Runnable action) {
     }
 
-    private void runAutomatedCapture(Path outputDir) {
+    private void runAutomatedCapture(Stage stage, Path outputDir) {
         try {
             Files.createDirectories(outputDir);
             Files.createDirectories(outputDir.resolve("anim_frames"));
@@ -528,6 +526,23 @@ public class DemoShowcase extends Application {
             startSampleDiagonal();
         }));
         steps.add(new CaptureStep(220, () -> saveNodePng(shell, outputDir.resolve("15_play_custom_outer.png"))));
+
+        // 16-18. 16:9 Widescreen resize verification (1280x720) — zero side borders or seams
+        steps.add(new CaptureStep(160, () -> {
+            stage.setWidth(1280.0);
+            stage.setHeight(720.0);
+            switchMode(ThemeModeOption.CP_CHULA);
+            shell.showHome();
+        }));
+        steps.add(new CaptureStep(260, () -> saveNodePng(shell, outputDir.resolve("16_widescreen_cp_home.png"))));
+
+        steps.add(new CaptureStep(140, () -> {
+            startSampleStandard();
+        }));
+        steps.add(new CaptureStep(260, () -> saveNodePng(shell, outputDir.resolve("17_widescreen_cp_play.png"))));
+
+        steps.add(new CaptureStep(140, this::cheatLoseOverlay));
+        steps.add(new CaptureStep(360, () -> saveNodePng(shell, outputDir.resolve("18_widescreen_cp_lose.png"))));
 
         steps.add(new CaptureStep(180, () -> {
             shell.shutdown();

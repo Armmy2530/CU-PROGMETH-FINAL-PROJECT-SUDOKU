@@ -35,6 +35,7 @@ import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
 import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.shape.StrokeLineJoin;
+import javafx.scene.transform.Scale;
 import javafx.util.Duration;
 import logic.board.Difficulty;
 import logic.board.VariantType;
@@ -64,6 +65,9 @@ public class GameOverlayPane extends StackPane {
     private static final double DESIGN_HEIGHT = 1024.0;
 
     private final Region backdrop = new Region();
+    private final StackPane stageCanvas = new StackPane();
+    private final Scale stageScale = new Scale(1.0, 1.0, 0.0, 0.0);
+    private final Rectangle rootClip = new Rectangle();
     private final Pane decorationLayer = new Pane();
     private final Pane foregroundLayer = new Pane();
     private final VBox card = new VBox(22);
@@ -93,25 +97,51 @@ public class GameOverlayPane extends StackPane {
     private Runnable onHome;
 
     /**
-     * Creates a hidden game overlay covering the 1440x1024 play canvas.
+     * Creates a hidden full-bleed game overlay whose backdrop covers any window size
+     * while its centered card and motion decorations scale proportionally to 1440x1024.
      */
     public GameOverlayPane() {
         UiStyles.loadFonts();
-        setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        setMinSize(0, 0);
+        setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         setAlignment(Pos.CENTER);
+        rootClip.widthProperty().bind(widthProperty());
+        rootClip.heightProperty().bind(heightProperty());
+        setClip(rootClip);
 
-        backdrop.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        backdrop.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+
+        stageCanvas.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        stageCanvas.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        stageCanvas.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        stageCanvas.setAlignment(Pos.CENTER);
+        stageCanvas.setManaged(false);
+        stageCanvas.getTransforms().add(stageScale);
+
         decorationLayer.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        decorationLayer.setClip(new Rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT));
         decorationLayer.setMouseTransparent(true);
         foregroundLayer.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
         foregroundLayer.setMouseTransparent(true);
 
         buildCard();
-        getChildren().addAll(backdrop, decorationLayer, card, foregroundLayer);
+        stageCanvas.getChildren().addAll(decorationLayer, card, foregroundLayer);
+        getChildren().addAll(backdrop, stageCanvas);
+        widthProperty().addListener((obs, oldVal, newVal) -> fitStage());
+        heightProperty().addListener((obs, oldVal, newVal) -> fitStage());
         hideOverlay();
+    }
+
+    private void fitStage() {
+        double w = getWidth();
+        double h = getHeight();
+        double factor = Math.min(w / DESIGN_WIDTH, h / DESIGN_HEIGHT);
+        if (factor > 0.0) {
+            stageScale.setX(factor);
+            stageScale.setY(factor);
+            double offsetX = (w - (DESIGN_WIDTH * factor)) * 0.5;
+            double offsetY = (h - (DESIGN_HEIGHT * factor)) * 0.5;
+            stageCanvas.resizeRelocate(offsetX, offsetY, DESIGN_WIDTH, DESIGN_HEIGHT);
+        }
     }
 
     /**

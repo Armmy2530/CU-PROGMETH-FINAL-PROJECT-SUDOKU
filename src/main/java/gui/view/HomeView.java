@@ -15,17 +15,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import javafx.animation.PauseTransition;
 import javafx.animation.ScaleTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.geometry.Rectangle2D;
 import javafx.scene.CacheHint;
-import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.effect.GaussianBlur;
-import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
@@ -33,6 +31,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.transform.Scale;
 import javafx.util.Duration;
 import logic.board.Difficulty;
 import logic.board.VariantType;
@@ -50,10 +49,15 @@ public class HomeView extends StackPane {
     private static final double HALF_RES_BLUR_RADIUS = 7.5;
     private static final Duration PRESS_ANIM_DURATION = Duration.millis(110);
 
-    private final Pane canvas = new Pane();
+    private final StackPane liveBackdropStack = new StackPane();
     private final Pane homeContentLayer = new Pane();
+    private final Pane themeOverlayLayer = new Pane();
     private final ImageView blurredBackdropView = new ImageView();
-    private final Group scaled;
+    private final Rectangle rootClip = new Rectangle();
+    private final Rectangle blurredBackdropClip = new Rectangle();
+    private final PauseTransition resizeBlurDebounce = new PauseTransition(Duration.millis(120));
+    private final Scale contentScale = new Scale(1.0, 1.0, 0.0, 0.0);
+    private final Scale overlayScale = new Scale(1.0, 1.0, 0.0, 0.0);
     private final ImageView cpBackground = UiStyles.image("background-cp", DESIGN_WIDTH, DESIGN_HEIGHT);
     private final ImageView customBackground = new ImageView();
     private final Region cpVeil = new Region();
@@ -100,26 +104,39 @@ public class HomeView extends StackPane {
         this.appearanceState = Objects.requireNonNull(initialState, "initialState must not be null");
         this.themePopup = new ThemePopupPane(this.appearanceState);
 
-        canvas.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        canvas.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        canvas.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        setMinSize(0.0, 0.0);
+        setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        rootClip.widthProperty().bind(widthProperty());
+        rootClip.heightProperty().bind(heightProperty());
+        setClip(rootClip);
 
         homeContentLayer.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
         homeContentLayer.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
         homeContentLayer.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-        homeContentLayer.setClip(new Rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT));
+        homeContentLayer.setManaged(false);
+        homeContentLayer.getTransforms().add(contentScale);
 
-        blurredBackdropView.setFitWidth(DESIGN_WIDTH);
-        blurredBackdropView.setFitHeight(DESIGN_HEIGHT);
+        themeOverlayLayer.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        themeOverlayLayer.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        themeOverlayLayer.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        themeOverlayLayer.setPickOnBounds(false);
+        themeOverlayLayer.setManaged(false);
+        themeOverlayLayer.getTransforms().add(overlayScale);
+
         blurredBackdropView.setPreserveRatio(false);
         blurredBackdropView.setSmooth(true);
         blurredBackdropView.setMouseTransparent(true);
         blurredBackdropView.setEffect(new GaussianBlur(HALF_RES_BLUR_RADIUS));
         blurredBackdropView.setCache(true);
         blurredBackdropView.setCacheHint(CacheHint.SPEED);
-        blurredBackdropView.setClip(new Rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT));
+        blurredBackdropView.setClip(blurredBackdropClip);
         blurredBackdropView.setVisible(false);
         blurredBackdropView.setManaged(false);
+        resizeBlurDebounce.setOnFinished(event -> {
+            if (blurredBackdropView.isVisible()) {
+                captureBlurredBackdrop();
+            }
+        });
 
         configureBackgroundLayers();
         configureThemeModeButton();
@@ -129,27 +146,35 @@ public class HomeView extends StackPane {
         configureThemeOverlay();
 
         homeContentLayer.getChildren().addAll(
-            cpBackground,
-            customBackground,
-            cpVeil,
             normalBrandBox,
             cpBrandBox,
             puzzleCard,
             themeModeButton
         );
+        liveBackdropStack.setAlignment(Pos.CENTER);
+        liveBackdropStack.setMinSize(0.0, 0.0);
+        liveBackdropStack.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        liveBackdropStack.getChildren().addAll(
+            cpBackground,
+            customBackground,
+            cpVeil,
+            homeContentLayer
+        );
+
+        themeOverlayLayer.getChildren().add(themePopup);
+
         themePopup.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlurredBackdrop());
         howToPlayOverlay.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlurredBackdrop());
 
-        canvas.getChildren().addAll(
-            homeContentLayer,
+        setAlignment(Pos.CENTER);
+        getChildren().addAll(
+            liveBackdropStack,
             blurredBackdropView,
             modalBackdrop,
-            themePopup,
+            themeOverlayLayer,
             howToPlayOverlay
         );
 
-        scaled = new Group(canvas);
-        getChildren().add(scaled);
         widthProperty().addListener((obs, oldVal, newVal) -> fit());
         heightProperty().addListener((obs, oldVal, newVal) -> fit());
 
@@ -279,15 +304,18 @@ public class HomeView extends StackPane {
         boolean hasCustomBg = state.getCustomBackgroundImage() != null;
 
         String bgHex = palette.getColor(ThemeColorRole.BACKGROUND);
-        homeContentLayer.setStyle("-fx-background-color: " + bgHex + ";");
-        canvas.setStyle("-fx-background-color: " + bgHex + ";");
+        liveBackdropStack.setStyle("-fx-background-color: " + bgHex + ";");
         setStyle("-fx-background-color: " + bgHex + ";");
 
         cpBackground.setVisible(cp);
         cpVeil.setVisible(cp || hasCustomBg);
 
         if (hasCustomBg) {
-            applyCoverImage(customBackground, state.getCustomBackgroundImage());
+            UiStyles.applyCoverViewport(
+                customBackground,
+                state.getCustomBackgroundImage(),
+                viewportWidth(),
+                viewportHeight());
             customBackground.setVisible(true);
             cpVeil.setStyle(state.isDarkSurface()
                 ? "-fx-background-color: rgba(28,22,18,0.62);"
@@ -357,11 +385,12 @@ public class HomeView extends StackPane {
         if (modalOpen) {
             captureBlurredBackdrop();
             blurredBackdropView.setVisible(true);
-            homeContentLayer.setVisible(false);
+            liveBackdropStack.setVisible(false);
         } else {
+            resizeBlurDebounce.stop();
             blurredBackdropView.setVisible(false);
             blurredBackdropView.setImage(null);
-            homeContentLayer.setVisible(true);
+            liveBackdropStack.setVisible(true);
         }
     }
 
@@ -369,50 +398,41 @@ public class HomeView extends StackPane {
         if (getScene() == null) {
             return;
         }
-        boolean wasVisible = homeContentLayer.isVisible();
-        homeContentLayer.setVisible(true);
-        homeContentLayer.applyCss();
-        homeContentLayer.layout();
-        blurredBackdropView.setImage(
-            UiStyles.captureHalfResSnapshot(homeContentLayer, DESIGN_WIDTH, DESIGN_HEIGHT));
-        homeContentLayer.setVisible(wasVisible);
+        double w = viewportWidth();
+        double h = viewportHeight();
+        boolean wasVisible = liveBackdropStack.isVisible();
+        liveBackdropStack.setVisible(true);
+        liveBackdropStack.applyCss();
+        liveBackdropStack.layout();
+        blurredBackdropView.setImage(UiStyles.captureHalfResSnapshot(liveBackdropStack, w, h));
+        blurredBackdropView.relocate(0.0, 0.0);
+        blurredBackdropView.setFitWidth(w);
+        blurredBackdropView.setFitHeight(h);
+        blurredBackdropClip.setWidth(w);
+        blurredBackdropClip.setHeight(h);
+        liveBackdropStack.setVisible(wasVisible);
     }
 
     private void configureBackgroundLayers() {
-        applyCoverImage(cpBackground, cpBackground.getImage());
+        cpBackground.setManaged(false);
         cpBackground.setMouseTransparent(true);
+        UiStyles.applyCoverViewport(cpBackground, cpBackground.getImage(), DESIGN_WIDTH, DESIGN_HEIGHT);
 
-        customBackground.setFitWidth(DESIGN_WIDTH);
-        customBackground.setFitHeight(DESIGN_HEIGHT);
+        customBackground.setManaged(false);
         customBackground.setPreserveRatio(false);
         customBackground.setMouseTransparent(true);
         customBackground.setVisible(false);
 
-        cpVeil.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        cpVeil.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         cpVeil.setMouseTransparent(true);
     }
 
-    private void applyCoverImage(ImageView target, Image source) {
-        if (source == null) {
-            return;
-        }
-        target.setImage(source);
-        double imageWidth = source.getWidth();
-        double imageHeight = source.getHeight();
-        if ((imageWidth > 0) && (imageHeight > 0)) {
-            double coverScale = Math.max(DESIGN_WIDTH / imageWidth, DESIGN_HEIGHT / imageHeight);
-            double cropWidth = DESIGN_WIDTH / coverScale;
-            double cropHeight = DESIGN_HEIGHT / coverScale;
-            target.setViewport(new Rectangle2D(
-                (imageWidth - cropWidth) / 2.0,
-                (imageHeight - cropHeight) / 2.0,
-                cropWidth,
-                cropHeight
-            ));
-        }
-        target.setFitWidth(DESIGN_WIDTH);
-        target.setFitHeight(DESIGN_HEIGHT);
-        target.setPreserveRatio(false);
+    private double viewportWidth() {
+        return getWidth() > 1.0 ? getWidth() : DESIGN_WIDTH;
+    }
+
+    private double viewportHeight() {
+        return getHeight() > 1.0 ? getHeight() : DESIGN_HEIGHT;
     }
 
     private void configureThemeModeButton() {
@@ -501,11 +521,10 @@ public class HomeView extends StackPane {
 
         puzzleCard.getChildren().addAll(chooseTitle, variantBar, diffStack, utilityBar, loadingLabel);
         place(puzzleCard, 742, 168, 578, 688);
-        place(howToPlayOverlay, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
     }
 
     private void configureThemeOverlay() {
-        modalBackdrop.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        modalBackdrop.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         modalBackdrop.setStyle("-fx-background-color: rgba(245,240,231,0.45);");
         modalBackdrop.setOnMouseClicked(event -> setThemePopupOpen(false));
 
@@ -607,10 +626,37 @@ public class HomeView extends StackPane {
     }
 
     private void fit() {
-        double factor = Math.min(getWidth() / DESIGN_WIDTH, getHeight() / DESIGN_HEIGHT);
-        if (factor > 0) {
-            scaled.setScaleX(factor);
-            scaled.setScaleY(factor);
+        double w = getWidth();
+        double h = getHeight();
+        if ((w <= 0.0) || (h <= 0.0)) {
+            return;
+        }
+        double factor = Math.min(w / DESIGN_WIDTH, h / DESIGN_HEIGHT);
+        if (factor > 0.0) {
+            contentScale.setX(factor);
+            contentScale.setY(factor);
+            overlayScale.setX(factor);
+            overlayScale.setY(factor);
+
+            double offsetX = (w - (DESIGN_WIDTH * factor)) * 0.5;
+            double offsetY = (h - (DESIGN_HEIGHT * factor)) * 0.5;
+            homeContentLayer.resizeRelocate(offsetX, offsetY, DESIGN_WIDTH, DESIGN_HEIGHT);
+            themeOverlayLayer.resizeRelocate(offsetX, offsetY, DESIGN_WIDTH, DESIGN_HEIGHT);
+        }
+        cpBackground.relocate(0.0, 0.0);
+        UiStyles.applyCoverViewport(cpBackground, cpBackground.getImage(), w, h);
+        if (appearanceState.getCustomBackgroundImage() != null) {
+            customBackground.relocate(0.0, 0.0);
+            UiStyles.applyCoverViewport(
+                customBackground, appearanceState.getCustomBackgroundImage(), w, h);
+        }
+        if (blurredBackdropView.isVisible()) {
+            blurredBackdropView.relocate(0.0, 0.0);
+            blurredBackdropView.setFitWidth(w);
+            blurredBackdropView.setFitHeight(h);
+            blurredBackdropClip.setWidth(w);
+            blurredBackdropClip.setHeight(h);
+            resizeBlurDebounce.playFromStart();
         }
     }
 }
