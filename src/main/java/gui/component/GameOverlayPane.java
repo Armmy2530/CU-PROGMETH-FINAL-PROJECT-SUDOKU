@@ -11,7 +11,9 @@ import java.util.List;
 import java.util.Objects;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
 import javafx.animation.ParallelTransition;
+import javafx.animation.RotateTransition;
 import javafx.animation.ScaleTransition;
 import javafx.animation.TranslateTransition;
 import javafx.geometry.Insets;
@@ -26,6 +28,8 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Line;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.shape.StrokeLineCap;
 import javafx.util.Duration;
 import logic.board.Difficulty;
 import logic.board.VariantType;
@@ -53,16 +57,10 @@ public class GameOverlayPane extends StackPane {
 
     private static final double DESIGN_WIDTH = 1440.0;
     private static final double DESIGN_HEIGHT = 1024.0;
-    private static final String CP_LOSE_QUOTE =
-        "\u0E2D\u0E31\u0E19\u0E14\u0E31\u0E1A\u0E41\u0E23\u0E01\u0E04\u0E23\u0E31\u0E1A\n"
-            + "\u0E43\u0E08\u0E40\u0E22\u0E47\u0E19 \u0E46 \u0E01\u0E48\u0E2D\u0E19\n"
-            + "\u0E21\u0E35\u0E2D\u0E30\u0E44\u0E23\u0E01\u0E47\u0E43\u0E08\u0E40\u0E22\u0E47\u0E19 \u0E46 \u0E01\u0E48\u0E2D\u0E19\n"
-            + "\u0E04\u0E34\u0E14\u0E2D\u0E30\u0E44\u0E23\u0E44\u0E21\u0E48\u0E2D\u0E2D\u0E01\u0E01\u0E47\u0E41\u0E1A\u0E1A...\n"
-            + "\u0E2B\u0E25\u0E31\u0E1A\u0E15\u0E32 \u0E2B\u0E25\u0E31\u0E1A\u0E15\u0E32 \u0E41\u0E25\u0E49\u0E27\u0E01\u0E47\n"
-            + "\u0E41\u0E25\u0E49\u0E27\u0E04\u0E48\u0E2D\u0E22\u0E04\u0E34\u0E14   \u0E0B\u0E39\u0E49\u0E14\u0E14\u0E14\u0E14\u0E14\u0E14";
 
     private final Region backdrop = new Region();
     private final Pane decorationLayer = new Pane();
+    private final Pane foregroundLayer = new Pane();
     private final VBox card = new VBox(22);
     private final HBox titleRow = new HBox(10);
     private final Label titleLabel = new Label();
@@ -101,10 +99,13 @@ public class GameOverlayPane extends StackPane {
 
         backdrop.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
         decorationLayer.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        decorationLayer.setClip(new Rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT));
         decorationLayer.setMouseTransparent(true);
+        foregroundLayer.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        foregroundLayer.setMouseTransparent(true);
 
         buildCard();
-        getChildren().addAll(backdrop, decorationLayer, card);
+        getChildren().addAll(backdrop, decorationLayer, card, foregroundLayer);
         hideOverlay();
     }
 
@@ -186,6 +187,7 @@ public class GameOverlayPane extends StackPane {
         stopActiveAnimations();
         activeKind = null;
         decorationLayer.getChildren().clear();
+        foregroundLayer.getChildren().clear();
         setVisible(false);
         setManaged(false);
     }
@@ -298,9 +300,9 @@ public class GameOverlayPane extends StackPane {
                 subtitleLabel.setText("You do the best.");
                 if (cp) {
                     titleRow.getChildren().addAll(
-                        CpArtwork.createTomatoAccent(56),
+                        CpArtwork.createTomatoAccent(58),
                         titleLabel,
-                        CpArtwork.createLettuceAccent(56)
+                        CpArtwork.createFallingLettuceLeaf(58)
                     );
                 } else {
                     titleRow.getChildren().add(titleLabel);
@@ -312,15 +314,7 @@ public class GameOverlayPane extends StackPane {
             case LOST -> {
                 titleLabel.setText("Lose");
                 subtitleLabel.setText("You do the best.");
-                if (cp) {
-                    titleRow.getChildren().addAll(
-                        CpArtwork.createCryingSaladBowl(68),
-                        titleLabel,
-                        createGloomyLines()
-                    );
-                } else {
-                    titleRow.getChildren().addAll(titleLabel, createGloomyLines());
-                }
+                titleRow.getChildren().addAll(titleLabel, createGloomyLines());
                 buttonStack.getChildren().addAll(retryButton, homeButton);
                 card.setPrefHeight(690);
                 card.setMaxHeight(690);
@@ -349,8 +343,12 @@ public class GameOverlayPane extends StackPane {
 
         if (cp && (activeKind == OverlayKind.LOST)) {
             backdrop.setStyle("-fx-background-color: linear-gradient(to bottom, "
-                + "rgba(210,132,126,0.72) 0%, rgba(242,179,118,0.76) 48%, "
-                + "rgba(130,126,162,0.82) 100%);");
+                + "rgba(196,122,140,0.78) 0%, rgba(242,168,116,0.82) 52%, "
+                + "rgba(136,130,168,0.88) 76%, rgba(112,118,154,0.92) 100%);");
+        } else if (activeKind == OverlayKind.LOST) {
+            backdrop.setStyle(dark
+                ? "-fx-background-color: rgba(18,20,24,0.78);"
+                : "-fx-background-color: rgba(208,202,196,0.74);");
         } else if (dark) {
             backdrop.setStyle("-fx-background-color: rgba(16,12,9,0.74);");
         } else {
@@ -411,14 +409,15 @@ public class GameOverlayPane extends StackPane {
     private void rebuildDecorations() {
         stopActiveAnimations();
         decorationLayer.getChildren().clear();
+        foregroundLayer.getChildren().clear();
         boolean cp = appearanceState.getUiTheme() == UiTheme.CP;
         Color accent = Color.web(appearanceState.getPalette().getColor(ThemeColorRole.ACCENT));
         Color olive = Color.web("#72785D");
 
         if (activeKind == OverlayKind.WON) {
             double[][] sparkles = {
-                {160, 220, 74}, {310, 350, 62}, {190, 580, 68}, {350, 780, 60},
-                {1080, 220, 72}, {1260, 340, 64}, {1120, 540, 58}, {1270, 760, 70}
+                {150, 220, 74}, {310, 350, 62}, {180, 580, 68}, {340, 780, 60},
+                {1060, 210, 72}, {1260, 340, 64}, {1100, 520, 58}, {1270, 760, 70}
             };
             for (int i = 0; i < sparkles.length; i++) {
                 Node burst = CpArtwork.createSparkleBurst(sparkles[i][2], (i % 2 == 0) ? accent : olive);
@@ -428,64 +427,221 @@ public class GameOverlayPane extends StackPane {
                 pulseLoop(burst, Duration.millis(i * 140.0));
             }
             if (cp) {
-                Node salad = CpArtwork.createSaladBowlIcon(184);
-                salad.setLayoutX(235);
-                salad.setLayoutY(660);
+                Node salad = CpArtwork.createTossedSaladBowl(215);
+                salad.setLayoutX(220);
+                salad.setLayoutY(695);
                 decorationLayer.getChildren().add(salad);
                 bobLoop(salad, -14);
 
-                Node laptop = CpArtwork.createLaptopCongrats(340, 250);
-                laptop.setLayoutX(990);
-                laptop.setLayoutY(565);
+                Node laptop = CpArtwork.createLaptopCongrats(350, 245);
+                laptop.setLayoutX(970);
+                laptop.setLayoutY(665);
                 decorationLayer.getChildren().add(laptop);
                 bobLoop(laptop, -10);
+
+                spawnFallingLettuceConfetti();
             }
-        } else if ((activeKind == OverlayKind.LOST) && cp) {
-            Node leftProf = CpArtwork.createProfessorWave(260);
-            leftProf.setLayoutX(108);
-            leftProf.setLayoutY(360);
-            decorationLayer.getChildren().add(leftProf);
-            bobLoop(leftProf, -10);
+        } else if (activeKind == OverlayKind.LOST) {
+            // Crying salad bowl overlaps left edge of Lose card (in both Normal and CP themes)
+            Node cryingSalad = CpArtwork.createCryingSaladBowl(110);
+            cryingSalad.setLayoutX(434);
+            cryingSalad.setLayoutY(262);
+            foregroundLayer.getChildren().add(cryingSalad);
+            bobLoop(cryingSalad, -6);
 
-            Node rightProf = CpArtwork.createProfessorCalm(200);
-            rightProf.setLayoutX(1135);
-            rightProf.setLayoutY(610);
-            decorationLayer.getChildren().add(rightProf);
-            bobLoop(rightProf, -8);
+            if (cp) {
+                spawnSunsetOceanWaves();
 
-            Label quote = new Label(CP_LOSE_QUOTE);
-            quote.setLayoutX(985);
-            quote.setLayoutY(265);
-            quote.setWrapText(true);
-            quote.setPrefWidth(395);
-            quote.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 26px; -fx-font-weight: 800;"
-                + " -fx-text-fill: #243746; -fx-line-spacing: 8;"
-                + " -fx-background-color: rgba(255,248,238,0.78); -fx-background-radius: 22;"
-                + " -fx-border-color: rgba(216,154,108,0.65); -fx-border-radius: 22;"
-                + " -fx-border-width: 2; -fx-padding: 20 24;"
-                + " -fx-effect: dropshadow(gaussian, rgba(40,28,18,0.14), 16, 0.1, 0, 6);");
-            decorationLayer.getChildren().add(quote);
+                // Real two-hands waving Ajarn standing in the sunset ocean on the left
+                Node leftProf = CpArtwork.createProfessorWave(315);
+                leftProf.setLayoutX(118);
+                leftProf.setLayoutY(490);
+                decorationLayer.getChildren().add(leftProf);
+                swayAndBobLoop(leftProf, -3.5, 3.5, -10);
+
+                // Smaller semi-transparent waving Ajarn bottom-right in the sunset waves
+                Node rightProf = CpArtwork.createProfessorWave(195);
+                rightProf.setLayoutX(1155);
+                rightProf.setLayoutY(725);
+                rightProf.setOpacity(0.58);
+                decorationLayer.getChildren().add(rightProf);
+                swayAndBobLoop(rightProf, 3.0, -3.0, -7);
+
+                decorationLayer.getChildren().add(buildCpLoseQuoteBlock());
+            } else {
+                spawnRainStreaks();
+            }
         }
+    }
+
+    private void spawnFallingLettuceConfetti() {
+        double[][] leaves = {
+            {120, -40, 38, 0}, {260, -40, 32, 350}, {380, -40, 34, 700},
+            {170, -40, 30, 1100}, {410, -40, 36, 1500},
+            {995, -40, 36, 200}, {1120, -40, 32, 550}, {1270, -40, 38, 900},
+            {1060, -40, 30, 1300}, {1320, -40, 34, 1700}
+        };
+        for (int i = 0; i < leaves.length; i++) {
+            Node leaf = CpArtwork.createFallingLettuceLeaf(leaves[i][2]);
+            leaf.setLayoutX(leaves[i][0]);
+            leaf.setLayoutY(leaves[i][1]);
+            decorationLayer.getChildren().add(leaf);
+
+            TranslateTransition fall = new TranslateTransition(Duration.millis(2600 + (i * 160.0)), leaf);
+            fall.setFromY(0);
+            fall.setToY(DESIGN_HEIGHT + 120);
+            fall.setInterpolator(Interpolator.LINEAR);
+            fall.setCycleCount(Animation.INDEFINITE);
+
+            RotateTransition spin = new RotateTransition(Duration.millis(1900 + (i * 120.0)), leaf);
+            spin.setFromAngle(i % 2 == 0 ? -25 : 25);
+            spin.setToAngle(i % 2 == 0 ? 335 : -335);
+            spin.setInterpolator(Interpolator.LINEAR);
+            spin.setCycleCount(Animation.INDEFINITE);
+
+            ParallelTransition drift = new ParallelTransition(fall, spin);
+            activeAnimations.add(drift);
+            drift.playFrom(Duration.millis(leaves[i][3] + 400.0));
+        }
+    }
+
+    private void spawnRainStreaks() {
+        double[][] drops = {
+            {110, 40, 26}, {240, 180, 32}, {350, 90, 24}, {180, 420, 30},
+            {420, 300, 28}, {90, 620, 26}, {310, 560, 34}, {440, 740, 28},
+            {990, 60, 30}, {1120, 200, 28}, {1260, 110, 32}, {1360, 290, 26},
+            {1030, 440, 34}, {1180, 520, 28}, {1310, 610, 30}, {1080, 760, 26},
+            {1240, 810, 32}, {210, 820, 28}
+        };
+        Color rainColor = appearanceState.isDarkSurface()
+            ? Color.web("#9EB4C7", 0.55)
+            : Color.web("#6D7F91", 0.55);
+        for (int i = 0; i < drops.length; i++) {
+            double x = drops[i][0];
+            double y = drops[i][1];
+            double len = drops[i][2];
+            Line drop = new Line(x, y, x - (len * 0.22), y + len);
+            drop.setStroke(rainColor);
+            drop.setStrokeWidth(2.2);
+            drop.setStrokeLineCap(StrokeLineCap.ROUND);
+            decorationLayer.getChildren().add(drop);
+
+            TranslateTransition fall = new TranslateTransition(Duration.millis(950 + ((i % 4) * 140.0)), drop);
+            fall.setFromX(0);
+            fall.setToX(-34);
+            fall.setFromY(-120);
+            fall.setToY(240);
+            fall.setInterpolator(Interpolator.LINEAR);
+            fall.setCycleCount(Animation.INDEFINITE);
+            activeAnimations.add(fall);
+            fall.play();
+        }
+    }
+
+    private void spawnSunsetOceanWaves() {
+        double[][] ripples = {
+            {60, 720, 210}, {320, 760, 180}, {1020, 735, 220}, {1220, 780, 170},
+            {120, 825, 260}, {390, 865, 160}, {970, 835, 240}, {1190, 880, 190},
+            {50, 915, 290}, {340, 955, 210}, {990, 930, 270}, {1210, 975, 180}
+        };
+        for (int i = 0; i < ripples.length; i++) {
+            Rectangle wave = new Rectangle(ripples[i][0], ripples[i][1], ripples[i][2], 5.0);
+            wave.setArcWidth(5.0);
+            wave.setArcHeight(5.0);
+            wave.setFill(Color.web("#FFF4E6", 0.34));
+            decorationLayer.getChildren().add(wave);
+
+            TranslateTransition drift = new TranslateTransition(Duration.millis(2200 + ((i % 3) * 450.0)), wave);
+            drift.setFromX(i % 2 == 0 ? -16 : 16);
+            drift.setToX(i % 2 == 0 ? 16 : -16);
+            drift.setAutoReverse(true);
+            drift.setCycleCount(Animation.INDEFINITE);
+            activeAnimations.add(drift);
+            drift.play();
+        }
+    }
+
+    private Node buildCpLoseQuoteBlock() {
+        Pane quotePane = new Pane();
+        quotePane.setLayoutX(985);
+        quotePane.setLayoutY(390);
+        quotePane.setPrefSize(415, 340);
+
+        VBox lines = new VBox(8);
+        lines.getChildren().addAll(
+            styledQuoteLine("\u0E2D\u0E31\u0E19\u0E14\u0E31\u0E1A\u0E41\u0E23\u0E01\u0E04\u0E23\u0E31\u0E1A",
+                23, "700"),
+            styledQuoteLine("\u0E43\u0E08\u0E40\u0E22\u0E47\u0E19 \u0E46 \u0E01\u0E48\u0E2D\u0E19",
+                40, "800"),
+            styledQuoteLine("\u0E21\u0E35\u0E2D\u0E30\u0E44\u0E23\u0E01\u0E47\u0E43\u0E08\u0E40\u0E22\u0E47\u0E19 \u0E46 \u0E01\u0E48\u0E2D\u0E19",
+                22, "700"),
+            styledQuoteLine("\u0E04\u0E34\u0E14\u0E2D\u0E30\u0E44\u0E23\u0E44\u0E21\u0E48\u0E2D\u0E2D\u0E01\u0E01\u0E47\u0E41\u0E1A\u0E1A...",
+                22, "700"),
+            styledQuoteLine("\u0E2B\u0E25\u0E31\u0E1A\u0E15\u0E32 \u0E2B\u0E25\u0E31\u0E1A\u0E15\u0E32 \u0E41\u0E25\u0E49\u0E27\u0E01\u0E47",
+                28, "800"),
+            styledQuoteLine("\u0E41\u0E25\u0E49\u0E27\u0E04\u0E48\u0E2D\u0E22\u0E04\u0E34\u0E14",
+                25, "800")
+        );
+
+        // Tilted "ซู้ดดดดดด" floating above the smaller bottom-right professor
+        Label inhale = styledQuoteLine("\u0E0B\u0E39\u0E49\u0E14\u0E14\u0E14\u0E14\u0E14\u0E14", 22, "800");
+        inhale.setLayoutX(238);
+        inhale.setLayoutY(262);
+        inhale.setRotate(-24);
+
+        quotePane.getChildren().addAll(lines, inhale);
+        return quotePane;
+    }
+
+    private Label styledQuoteLine(String text, int fontSize, String weight) {
+        Label label = new Label(text);
+        label.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: " + fontSize + "px;"
+            + " -fx-font-weight: " + weight + "; -fx-text-fill: #24323F;"
+            + " -fx-effect: dropshadow(gaussian, rgba(255,244,232,0.75), 6, 0.35, 0, 1);");
+        return label;
     }
 
     private void playEntranceAnimation() {
         card.setOpacity(0.0);
-        card.setScaleX(0.90);
-        card.setScaleY(0.90);
+        card.setTranslateY(36.0);
+        card.setScaleX(0.95);
+        card.setScaleY(0.95);
 
         FadeTransition fade = new FadeTransition(Duration.millis(220), card);
         fade.setFromValue(0.0);
         fade.setToValue(1.0);
 
+        TranslateTransition slideUp = new TranslateTransition(Duration.millis(240), card);
+        slideUp.setFromY(36.0);
+        slideUp.setToY(0.0);
+
         ScaleTransition scale = new ScaleTransition(Duration.millis(240), card);
-        scale.setFromX(0.90);
-        scale.setFromY(0.90);
+        scale.setFromX(0.95);
+        scale.setFromY(0.95);
         scale.setToX(1.0);
         scale.setToY(1.0);
 
-        ParallelTransition entrance = new ParallelTransition(fade, scale);
+        ParallelTransition entrance = new ParallelTransition(fade, slideUp, scale);
         activeAnimations.add(entrance);
         entrance.play();
+    }
+
+    private void swayAndBobLoop(Node node, double fromDeg, double toDeg, double deltaY) {
+        RotateTransition sway = new RotateTransition(Duration.millis(1300), node);
+        sway.setFromAngle(fromDeg);
+        sway.setToAngle(toDeg);
+        sway.setAutoReverse(true);
+        sway.setCycleCount(Animation.INDEFINITE);
+
+        TranslateTransition bob = new TranslateTransition(Duration.millis(1100), node);
+        bob.setFromY(0);
+        bob.setToY(deltaY);
+        bob.setAutoReverse(true);
+        bob.setCycleCount(Animation.INDEFINITE);
+
+        ParallelTransition combo = new ParallelTransition(sway, bob);
+        activeAnimations.add(combo);
+        combo.play();
     }
 
     private void pulseLoop(Node node, Duration delay) {

@@ -14,9 +14,9 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
+import javafx.animation.PauseTransition;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -343,6 +343,9 @@ public class DemoShowcase extends Application {
         return null;
     }
 
+    private record CaptureStep(long delayMs, Runnable action) {
+    }
+
     private void runAutomatedCapture(Path outputDir) {
         try {
             Files.createDirectories(outputDir);
@@ -351,143 +354,139 @@ public class DemoShowcase extends Application {
             throw new IllegalStateException("Cannot create capture directory", ex);
         }
 
-        Timeline script = new Timeline();
-        int ms = 350;
-
+        List<CaptureStep> steps = new ArrayList<>();
         // 1. Home Light
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+        steps.add(new CaptureStep(350, () -> {
             switchMode(ThemeModeOption.LIGHT);
             shell.showHome();
         }));
-        ms += 250;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
-            e -> saveNodePng(shell, outputDir.resolve("01_home_light.png"))));
+        steps.add(new CaptureStep(220, () -> saveNodePng(shell, outputDir.resolve("01_home_light.png"))));
 
         // 2. Home CP Chula
-        ms += 150;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
-            e -> switchMode(ThemeModeOption.CP_CHULA)));
-        ms += 250;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
-            e -> saveNodePng(shell, outputDir.resolve("02_home_cp.png"))));
+        steps.add(new CaptureStep(120, () -> switchMode(ThemeModeOption.CP_CHULA)));
+        steps.add(new CaptureStep(220, () -> saveNodePng(shell, outputDir.resolve("02_home_cp.png"))));
 
         // 3. Theme Mode — Custom Studio
-        ms += 150;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+        steps.add(new CaptureStep(120, () -> {
             shell.applyAppearance(ThemeAppearanceState.defaultLight()
                 .withCustomColors("#AC7759", "#F5F0E7", "#D8C8AB"));
             shell.getHomeView().setThemePopupOpen(true);
         }));
-        ms += 250;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
-            e -> saveNodePng(shell, outputDir.resolve("03_theme_custom_studio.png"))));
+        steps.add(new CaptureStep(220, () -> saveNodePng(shell, outputDir.resolve("03_theme_custom_studio.png"))));
 
         // 4. How-to-Play & Shortcuts
-        ms += 150;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+        steps.add(new CaptureStep(120, () -> {
             shell.getHomeView().setThemePopupOpen(false);
             switchMode(ThemeModeOption.LIGHT);
             shell.getHomeView().setHowToPlayOpen(true);
         }));
-        ms += 250;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
-            e -> saveNodePng(shell, outputDir.resolve("04_how_to_play.png"))));
+        steps.add(new CaptureStep(220, () -> saveNodePng(shell, outputDir.resolve("04_how_to_play.png"))));
 
         // 5. Play Normal + Hint Banner + Remaining Digit Badges
-        ms += 150;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+        steps.add(new CaptureStep(120, () -> {
             shell.getHomeView().setHowToPlayOpen(false);
             startSampleStandard();
             cheatShowHint();
         }));
-        ms += 250;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
-            e -> saveNodePng(shell, outputDir.resolve("05_play_normal_hint.png"))));
+        steps.add(new CaptureStep(220, () -> saveNodePng(shell, outputDir.resolve("05_play_normal_hint.png"))));
 
         // 6. Play Dark Mode (Diagonal 9x9)
-        ms += 150;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+        steps.add(new CaptureStep(120, () -> {
             switchMode(ThemeModeOption.DARK);
             startSampleDiagonal();
         }));
-        ms += 250;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
-            e -> saveNodePng(shell, outputDir.resolve("06_play_dark_diagonal.png"))));
+        steps.add(new CaptureStep(220, () -> saveNodePng(shell, outputDir.resolve("06_play_dark_diagonal.png"))));
 
-        // 7. Pause Menu Overlay (Resume / Restart / Home + masked board)
-        ms += 150;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+        // 7. Pause Menu Overlay
+        steps.add(new CaptureStep(120, () -> {
             switchMode(ThemeModeOption.LIGHT);
             startSampleStandard();
             cheatPause();
         }));
-        ms += 350;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
-            e -> saveNodePng(shell, outputDir.resolve("07_pause_menu.png"))));
+        steps.add(new CaptureStep(340, () -> saveNodePng(shell, outputDir.resolve("07_pause_menu.png"))));
 
-        // 8. Board Creator
-        ms += 150;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> openDemoCreator()));
-        ms += 250;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
-            e -> saveNodePng(shell, outputDir.resolve("08_board_creator.png"))));
+        // 8. Board Creator (Preloaded & Validated)
+        steps.add(new CaptureStep(120, this::openDemoCreator));
+        steps.add(new CaptureStep(220, () -> saveNodePng(shell, outputDir.resolve("08_board_creator.png"))));
 
-        // 9. Animated Sequence for MP4: CP Row Wave -> CP Finish! -> CP Lose
-        ms += 200;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+        int[] frameCounter = {0};
+
+        // 9. Normal Complete Row Wave
+        steps.add(new CaptureStep(120, () -> {
+            switchMode(ThemeModeOption.LIGHT);
+            startSampleStandard();
+            cheatCompleteFirstRow();
+        }));
+        addAnimationBurst(steps, outputDir, frameCounter, 12, 80, 4, "09_normal_row_complete_wave.png");
+
+        // 10. Normal Finish! Modal + Sparkles
+        steps.add(new CaptureStep(100, this::cheatWinOverlay));
+        steps.add(new CaptureStep(340, () -> saveNodePng(shell, outputDir.resolve("10_normal_finish_win.png"))));
+        addAnimationBurst(steps, outputDir, frameCounter, 12, 95, -1, null);
+
+        // 11. Normal Lose Modal + Rain Streaks + Crying Salad
+        steps.add(new CaptureStep(100, this::cheatLoseOverlay));
+        steps.add(new CaptureStep(340, () -> saveNodePng(shell, outputDir.resolve("11_normal_lose_rain.png"))));
+        addAnimationBurst(steps, outputDir, frameCounter, 12, 95, -1, null);
+
+        // 12. CP Complete Row Wave + Real Thumbs-up Teacher + Tossed Salad
+        steps.add(new CaptureStep(140, () -> {
             switchMode(ThemeModeOption.CP_CHULA);
             startSampleStandard();
             cheatCompleteFirstRow();
         }));
-        int frameIndex = 0;
-        for (int i = 0; i < 18; i++) {
-            final int idx = frameIndex++;
-            ms += 85;
-            script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
-                Path framePath = outputDir.resolve(String.format("anim_frames/frame_%03d.png", idx));
-                saveNodePng(shell, framePath);
-                if (idx == 6) {
-                    saveNodePng(shell, outputDir.resolve("09_cp_row_complete_wave.png"));
-                }
-            }));
-        }
+        addAnimationBurst(steps, outputDir, frameCounter, 14, 80, 5, "12_cp_row_complete_wave.png");
 
-        // CP Finish! animation frames
-        ms += 100;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> cheatWinOverlay()));
-        ms += 350;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
-            e -> saveNodePng(shell, outputDir.resolve("10_cp_finish_win.png"))));
-        for (int i = 0; i < 18; i++) {
-            final int idx = frameIndex++;
-            ms += 110;
-            script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
-                Path framePath = outputDir.resolve(String.format("anim_frames/frame_%03d.png", idx));
-                saveNodePng(shell, framePath);
-            }));
-        }
+        // 13. CP Finish! Modal + Falling Lettuce Confetti + Laptop + Tossed Salad
+        steps.add(new CaptureStep(100, this::cheatWinOverlay));
+        steps.add(new CaptureStep(460, () -> saveNodePng(shell, outputDir.resolve("13_cp_finish_win.png"))));
+        addAnimationBurst(steps, outputDir, frameCounter, 16, 95, -1, null);
 
-        // CP Lose animation frames
-        ms += 100;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> cheatLoseOverlay()));
-        ms += 350;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms),
-            e -> saveNodePng(shell, outputDir.resolve("11_cp_lose_overlay.png"))));
-        for (int i = 0; i < 18; i++) {
-            final int idx = frameIndex++;
-            ms += 110;
-            script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
-                Path framePath = outputDir.resolve(String.format("anim_frames/frame_%03d.png", idx));
-                saveNodePng(shell, framePath);
-            }));
-        }
+        // 14. CP Lose Modal + Sunset Waves + Real Waving Teacher + Thai Quote
+        steps.add(new CaptureStep(100, this::cheatLoseOverlay));
+        steps.add(new CaptureStep(380, () -> saveNodePng(shell, outputDir.resolve("14_cp_lose_overlay.png"))));
+        addAnimationBurst(steps, outputDir, frameCounter, 16, 95, -1, null);
 
-        ms += 200;
-        script.getKeyFrames().add(new KeyFrame(Duration.millis(ms), e -> {
+        steps.add(new CaptureStep(180, () -> {
             shell.shutdown();
             Platform.exit();
         }));
-        script.play();
+
+        runStepChain(steps, 0);
+    }
+
+    private void addAnimationBurst(
+            List<CaptureStep> steps,
+            Path outputDir,
+            int[] frameCounter,
+            int count,
+            long stepMs,
+            int stillAtOffset,
+            String stillFilename) {
+        for (int i = 0; i < count; i++) {
+            final int idx = frameCounter[0]++;
+            final boolean saveStill = (i == stillAtOffset) && (stillFilename != null);
+            steps.add(new CaptureStep(stepMs, () -> {
+                Path framePath = outputDir.resolve(String.format("anim_frames/frame_%03d.png", idx));
+                saveNodePng(shell, framePath);
+                if (saveStill) {
+                    saveNodePng(shell, outputDir.resolve(stillFilename));
+                }
+            }));
+        }
+    }
+
+    private void runStepChain(List<CaptureStep> steps, int index) {
+        if (index >= steps.size()) {
+            return;
+        }
+        CaptureStep step = steps.get(index);
+        PauseTransition pause = new PauseTransition(Duration.millis(step.delayMs()));
+        pause.setOnFinished(event -> {
+            step.action().run();
+            runStepChain(steps, index + 1);
+        });
+        pause.play();
     }
 
     private static void saveNodePng(Node node, Path outputPath) {

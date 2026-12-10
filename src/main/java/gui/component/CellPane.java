@@ -1,9 +1,11 @@
 package gui.component;
 
 import java.util.function.Consumer;
+import javafx.animation.ParallelTransition;
 import javafx.animation.PauseTransition;
 import javafx.animation.ScaleTransition;
 import javafx.animation.SequentialTransition;
+import javafx.animation.TranslateTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
@@ -216,24 +218,31 @@ public class CellPane extends StackPane implements ThemeListener {
         PauseTransition wait = new PauseTransition(delay);
         wait.setOnFinished(event -> {
             isCompletionHighlighted = true;
+            toFront();
             refreshAppearance();
         });
 
-        ScaleTransition popUp = new ScaleTransition(Duration.millis(150), this);
-        popUp.setToX(1.10);
-        popUp.setToY(1.10);
+        ScaleTransition popUp = new ScaleTransition(Duration.millis(160), this);
+        popUp.setToX(1.07);
+        popUp.setToY(1.07);
+        TranslateTransition liftUp = new TranslateTransition(Duration.millis(160), this);
+        liftUp.setToY(-12.0);
+        ParallelTransition rise = new ParallelTransition(popUp, liftUp);
 
-        ScaleTransition settle = new ScaleTransition(Duration.millis(210), this);
-        settle.setToX(1.0);
-        settle.setToY(1.0);
+        ScaleTransition settleScale = new ScaleTransition(Duration.millis(210), this);
+        settleScale.setToX(1.0);
+        settleScale.setToY(1.0);
+        TranslateTransition dropBack = new TranslateTransition(Duration.millis(210), this);
+        dropBack.setToY(0.0);
+        ParallelTransition settle = new ParallelTransition(settleScale, dropBack);
 
-        PauseTransition hold = new PauseTransition(Duration.millis(420));
+        PauseTransition hold = new PauseTransition(Duration.millis(520));
         hold.setOnFinished(event -> {
             isCompletionHighlighted = false;
             refreshAppearance();
         });
 
-        SequentialTransition sequence = new SequentialTransition(wait, popUp, settle, hold);
+        SequentialTransition sequence = new SequentialTransition(wait, rise, settle, hold);
         sequence.play();
     }
 

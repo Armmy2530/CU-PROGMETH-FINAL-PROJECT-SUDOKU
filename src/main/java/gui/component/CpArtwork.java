@@ -315,14 +315,98 @@ public final class CpArtwork {
 
     /**
      * Builds the calm-breathing CP professor sticker shown on the right side of {@code CP Play - Lose}.
+     * Prefers {@code prof-lose-right.png}, then {@code prof-wave.png} (matching Figma's dual-avatar
+     * Lose frame), and falls back to a clean vector illustration.
      *
      * @param size badge diameter
      * @return mascot sticker node
      */
     public static Node createProfessorCalm(double size) {
         return UiStyles.optionalImage("prof-lose-right", size, size)
+            .or(() -> UiStyles.optionalImage("prof-wave", size, size))
             .<Node>map(view -> view)
             .orElseGet(() -> buildVectorProfessorSticker(size, ProfessorPose.CALM_BREATHE, "#8B95B2"));
+    }
+
+    /**
+     * Builds a playful tossed salad bowl with floating cherry tomato, cucumber, and lettuce pieces
+     * popping above the bowl rim, matching Figma's {@code CP Play - complete} and
+     * {@code CP Play - finish} animations.
+     *
+     * @param size visual width/height in pixels
+     * @return tossed salad bowl node
+     */
+    public static Node createTossedSaladBowl(double size) {
+        Pane pane = new Pane();
+        pane.setPrefSize(size, size);
+        pane.setMinSize(size, size);
+        pane.setMaxSize(size, size);
+        pane.setMouseTransparent(true);
+
+        double s = size / 160.0;
+        Node bowl = createSaladBowlIcon(size * 0.78);
+        bowl.setLayoutX(size * 0.11);
+        bowl.setLayoutY(size * 0.28);
+        pane.getChildren().add(bowl);
+
+        // Floating tossed lettuce leaf left & right
+        Node leafLeft = createFallingLettuceLeaf(28 * s);
+        leafLeft.setLayoutX(12 * s);
+        leafLeft.setLayoutY(16 * s);
+        leafLeft.setRotate(-25);
+
+        Node leafRight = createFallingLettuceLeaf(24 * s);
+        leafRight.setLayoutX(114 * s);
+        leafRight.setLayoutY(22 * s);
+        leafRight.setRotate(30);
+
+        // Floating sliced cherry tomato & cucumber slice
+        Node tomato = createTomatoAccent(22 * s);
+        tomato.setLayoutX(46 * s);
+        tomato.setLayoutY(8 * s);
+
+        Circle cucumber = new Circle(102 * s, 26 * s, 9.5 * s, Color.web("#C7E39C"));
+        cucumber.setStroke(Color.web("#4E7334"));
+        cucumber.setStrokeWidth(2.0 * s);
+        Circle cucumberInner = new Circle(102 * s, 26 * s, 4.5 * s, Color.web("#E8F5CC"));
+
+        pane.getChildren().addAll(leafLeft, leafRight, tomato, cucumber, cucumberInner);
+        return pane;
+    }
+
+    /**
+     * Builds a scalloped green lettuce leaf used for celebratory falling confetti on
+     * {@code CP Play - finish}.
+     *
+     * @param size leaf width/height in pixels
+     * @return green lettuce leaf node
+     */
+    public static Node createFallingLettuceLeaf(double size) {
+        Pane pane = new Pane();
+        pane.setPrefSize(size, size);
+        pane.setMinSize(size, size);
+        pane.setMaxSize(size, size);
+        pane.setMouseTransparent(true);
+
+        double s = size / 36.0;
+        SVGPath leaf = new SVGPath();
+        leaf.setContent("M 18 3 C 23 3 26 7 25 11 C 30 12 32 17 29 22 C 30 27 25 32 20 31 "
+            + "C 18 34 14 34 12 30 C 7 31 4 26 6 21 C 3 16 6 10 11 10 C 11 5 14 3 18 3 Z");
+        leaf.setFill(Color.web("#9AD05D"));
+        leaf.setStroke(Color.web("#4A6332"));
+        leaf.setStrokeWidth(1.8);
+        leaf.setScaleX(s);
+        leaf.setScaleY(s);
+        leaf.setLayoutX((size - 36.0) / 2.0);
+        leaf.setLayoutY((size - 36.0) / 2.0);
+
+        Line vein = new Line(18 * s, 9 * s, 18 * s, 28 * s);
+        vein.setStroke(Color.web("#5B7C3C"));
+        vein.setStrokeWidth(1.3 * s);
+        vein.setStrokeLineCap(StrokeLineCap.ROUND);
+
+        pane.getChildren().addAll(leaf, vein);
+        return pane;
     }
 
     /**

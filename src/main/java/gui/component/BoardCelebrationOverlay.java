@@ -9,6 +9,7 @@ import java.util.List;
 import javafx.animation.FadeTransition;
 import javafx.animation.ParallelTransition;
 import javafx.animation.PauseTransition;
+import javafx.animation.RotateTransition;
 import javafx.animation.ScaleTransition;
 import javafx.animation.SequentialTransition;
 import javafx.animation.TranslateTransition;
@@ -54,10 +55,10 @@ public class BoardCelebrationOverlay extends Pane {
         Color secondary = Color.web(state.getPalette().getColor(ThemeColorRole.TEXT_SECONDARY));
 
         double[][] positions = {
-            {720, 440, 62},
-            {270, 740, 56},
-            {520, 865, 64},
-            {150, 290, 52},
+            {115, 240, 62},
+            {90, 365, 52},
+            {790, 560, 64},
+            {625, 910, 66},
             {760, 260, 54}
         };
         for (int index = 0; index < positions.length; index++) {
@@ -106,9 +107,9 @@ public class BoardCelebrationOverlay extends Pane {
     }
 
     private void spawnCpMascotPop() {
-        Node mascot = CpArtwork.createProfessorThumbsUp(168);
-        mascot.setLayoutX(710);
-        mascot.setLayoutY(550);
+        Node mascot = CpArtwork.createProfessorThumbsUp(215);
+        mascot.setLayoutX(688);
+        mascot.setLayoutY(482);
         mascot.setOpacity(0.0);
         mascot.setScaleX(0.5);
         mascot.setScaleY(0.5);
@@ -120,12 +121,18 @@ public class BoardCelebrationOverlay extends Pane {
         popIn.setToX(1.0);
         popIn.setToY(1.0);
 
+        RotateTransition wobble = new RotateTransition(Duration.millis(240), mascot);
+        wobble.setFromAngle(-4.0);
+        wobble.setToAngle(4.0);
+        wobble.setAutoReverse(true);
+        wobble.setCycleCount(4);
+
         FadeTransition fadeOut = new FadeTransition(Duration.millis(280), mascot);
         fadeOut.setToValue(0.0);
 
         SequentialTransition seq = new SequentialTransition(
             new ParallelTransition(fadeIn, popIn),
-            new PauseTransition(Duration.millis(950)),
+            wobble,
             fadeOut
         );
         seq.setOnFinished(event -> getChildren().remove(mascot));
@@ -133,9 +140,9 @@ public class BoardCelebrationOverlay extends Pane {
     }
 
     private void spawnCpSaladBounce() {
-        Node salad = CpArtwork.createSaladBowlIcon(132);
-        salad.setLayoutX(60);
-        salad.setLayoutY(775);
+        Node salad = CpArtwork.createTossedSaladBowl(175);
+        salad.setLayoutX(24);
+        salad.setLayoutY(748);
         salad.setOpacity(0.0);
         salad.setTranslateY(40);
         getChildren().add(salad);
@@ -152,7 +159,7 @@ public class BoardCelebrationOverlay extends Pane {
 
         SequentialTransition seq = new SequentialTransition(
             new ParallelTransition(fadeIn, slideUp),
-            new PauseTransition(Duration.millis(900)),
+            new PauseTransition(Duration.millis(1000)),
             new ParallelTransition(fadeOut, slideDown)
         );
         seq.setOnFinished(event -> getChildren().remove(salad));
