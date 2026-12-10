@@ -4,6 +4,8 @@
 package gui.view;
 
 import gui.animation.UnitCompletionTracker;
+import gui.audio.SoundEffect;
+import gui.audio.SoundManager;
 import gui.component.ToolbarPane;
 import gui.theme.ThemeAppearanceState;
 import java.util.List;
@@ -17,6 +19,7 @@ import logic.board.Difficulty;
 import logic.board.VariantType;
 import logic.game.GameSession;
 import logic.game.GameStatus;
+import logic.game.InputMode;
 import logic.theme.ThemeManager;
 
 /**
@@ -28,6 +31,7 @@ public class AppShell extends StackPane {
 
     private final ThemeManager themeManager;
     private final GameSession session;
+    private final SoundManager soundManager = new SoundManager();
     private final UnitCompletionTracker completionTracker = new UnitCompletionTracker();
     private final HomeView homeView;
     private SudokuPlayView playView;
@@ -75,6 +79,15 @@ public class AppShell extends StackPane {
      */
     public GameSession getSession() {
         return session;
+    }
+
+    /**
+     * Returns the {@link SoundManager} controlling gameplay audio cues and mute state.
+     *
+     * @return sound manager
+     */
+    public SoundManager getSoundManager() {
+        return soundManager;
     }
 
     /**
@@ -173,6 +186,14 @@ public class AppShell extends StackPane {
         SudokuPlayView view = new SudokuPlayView(session, appearanceState);
         view.setOnAppearanceChanged(this::applyAppearance);
         view.getStatusBar().setOnBackHome(this::showHome);
+        view.getStatusBar().setOnMuteToggle(() -> {
+            boolean muted = soundManager.toggleMuted();
+            view.getStatusBar().setMuted(muted);
+            if (!muted) {
+                soundManager.play(SoundEffect.CLICK);
+            }
+        });
+        view.getStatusBar().setMuted(soundManager.isMuted());
         view.getStatusBar().setOnThemeToggle(() ->
             view.setThemePopupOpen(!view.isThemePopupOpen()));
 
@@ -182,15 +203,20 @@ public class AppShell extends StackPane {
             }
             BoardPosition position = view.getBoardPane().getSelectedPosition();
             if (position != null) {
+                int mistakesBefore = session.getMistakes();
+                InputMode mode = session.getInputMode();
                 session.applyInput(position.getRow(), position.getCol(), digit);
                 view.getHintBanner().clearHint();
                 view.showHintBanner(false);
                 view.getBoardPane().setHintPositions(Set.of());
-                afterBoardMutation(view);
+                afterBoardMutation(view, mistakesBefore, mode);
             }
         });
 
-        view.getToolbar().setOnModeChanged(session::setInputMode);
+        view.getToolbar().setOnModeChanged(mode -> {
+            session.setInputMode(mode);
+            soundManager.play(SoundEffect.CLICK);
+        });
 
         Runnable pauseToggle = () -> togglePause(view);
         view.getStatusBar().setOnPause(pauseToggle);
@@ -230,14 +256,30 @@ public class AppShell extends StackPane {
         view.syncOverlayForSession(session);
     }
 
-    private void afterBoardMutation(SudokuPlayView view) {
+    private void afterBoardMutation(SudokuPlayView view, int mistakesBefore, InputMode mode) {
         view.refresh(session);
         List<ConstraintGroup> completed = completionTracker.detectNewlyCompleted(session.getBoard());
+        boolean madeMistake = session.getMistakes() > mistakesBefore;
         if (!completed.isEmpty()) {
             view.celebrateCompletedUnits(completed);
         }
-        if ((session.getStatus() == GameStatus.WON) || (session.getStatus() == GameStatus.LOST)) {
+        GameStatus status = session.getStatus();
+        if (status == GameStatus.WON) {
+            soundManager.play(SoundEffect.WIN);
             view.syncOverlayForSession(session);
+        } else if (status == GameStatus.LOST) {
+            soundManager.play(SoundEffect.LOSE);
+            view.syncOverlayForSession(session);
+        } else if (!completed.isEmpty()) {
+            soundManager.play(SoundEffect.UNIT_COMPLETE);
+        } else if (madeMistake) {
+            soundManager.play(SoundEffect.MISTAKE);
+        } else if (mode == InputMode.NOTE) {
+            soundManager.play(SoundEffect.PENCIL);
+        } else if (mode == InputMode.ERASE) {
+            soundManager.play(SoundEffect.ERASE);
+        } else {
+            soundManager.play(SoundEffect.CLICK);
         }
     }
 
@@ -252,17 +294,21 @@ public class AppShell extends StackPane {
             case UNDO -> {
                 session.undo();
                 completionTracker.detectNewlyCompleted(session.getBoard());
+                soundManager.play(SoundEffect.ERASE);
             }
             case REDO -> {
+                int mistakesBefore = session.getMistakes();
                 session.redo();
-                afterBoardMutation(view);
+                afterBoardMutation(view, mistakesBefore, InputMode.PEN);
                 return;
             }
             case PAUSE -> {
+                soundManager.play(SoundEffect.CLICK);
                 pauseToggle.run();
                 return;
             }
             case RESTART -> {
+                soundManager.play(SoundEffect.CLICK);
                 restartPuzzle(view);
                 return;
             }
@@ -272,13 +318,15 @@ public class AppShell extends StackPane {
                     () -> view.getHintBanner().showMessage("No hint available."));
                 view.getBoardPane().setHintPositions(view.getHintBanner().getHighlightedPositions());
                 view.showHintBanner(true);
+                soundManager.play(SoundEffect.HINT);
             }
             case APPLY_HINT -> {
+                int mistakesBefore = session.getMistakes();
                 session.requestAndApplyHint();
                 view.getHintBanner().clearHint();
                 view.showHintBanner(false);
                 view.getBoardPane().setHintPositions(Set.of());
-                afterBoardMutation(view);
+                afterBoardMutation(view, mistakesBefore, InputMode.PEN);
                 view.getToolbar().setActionEnabled(ToolbarPane.Action.APPLY_HINT, false);
                 return;
             }

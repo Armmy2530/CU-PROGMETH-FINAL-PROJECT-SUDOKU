@@ -36,11 +36,13 @@ public class StatusBarPane extends HBox implements ThemeListener {
         new Label("Mistakes")
     };
     private final Button backHomeButton = new Button("\u2190");
+    private final Button muteButton = new Button("\uD83D\uDD0A");
     private final Button themeButton = new Button();
     private final Button pauseButton = new Button();
     private ThemePalette palette;
     private UiTheme theme = UiTheme.NORMAL;
     private boolean paused;
+    private boolean muted;
     private boolean hasMistakes;
 
     /**
@@ -61,6 +63,12 @@ public class StatusBarPane extends HBox implements ThemeListener {
         backHomeButton.setPrefSize(48, 48);
         backHomeButton.setVisible(false);
         backHomeButton.setManaged(false);
+
+        muteButton.setAccessibleText("Toggle Sound");
+        muteButton.setMinSize(48, 48);
+        muteButton.setPrefSize(48, 48);
+        muteButton.setVisible(false);
+        muteButton.setManaged(false);
 
         themeButton.setAccessibleText("Theme Mode");
         themeButton.setGraphic(CpArtwork.createSaladBowlIcon(46));
@@ -89,6 +97,7 @@ public class StatusBarPane extends HBox implements ThemeListener {
             pauseButton,
             variantLabel,
             spacer,
+            muteButton,
             themeButton,
             mistakeTitle,
             mistakesLabel
@@ -200,6 +209,33 @@ public class StatusBarPane extends HBox implements ThemeListener {
     }
 
     /**
+     * Registers the mute toggle callback and reveals the sound toggle button when non-null.
+     *
+     * @param handler callback invoked when toggling audio mute, or null to hide
+     */
+    public void setOnMuteToggle(Runnable handler) {
+        boolean visible = handler != null;
+        muteButton.setVisible(visible);
+        muteButton.setManaged(visible);
+        muteButton.setOnAction(event -> {
+            if (handler != null) {
+                handler.run();
+            }
+        });
+    }
+
+    /**
+     * Updates the mute icon label to reflect current audio state.
+     *
+     * @param value {@code true} when muted
+     */
+    public void setMuted(boolean value) {
+        muted = value;
+        muteButton.setText(muted ? "\uD83D\uDD07" : "\uD83D\uDD0A");
+        muteButton.setAccessibleText(muted ? "Unmute Sound" : "Mute Sound");
+    }
+
+    /**
      * Switches the pause button artwork between Normal and CP themes.
      *
      * @param newTheme active visual artwork family
@@ -257,6 +293,9 @@ public class StatusBarPane extends HBox implements ThemeListener {
             + "; -fx-text-fill: " + palette.getColor(ThemeColorRole.TEXT_PRIMARY)
             + "; -fx-font-family: 'Manrope'; -fx-font-size: 26px; -fx-font-weight: 700;"
             + " -fx-background-radius: 999; -fx-cursor: hand;");
+        muteButton.setStyle("-fx-background-color: " + palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT)
+            + "; -fx-text-fill: " + palette.getColor(ThemeColorRole.TEXT_PRIMARY)
+            + "; -fx-font-size: 22px; -fx-background-radius: 999; -fx-cursor: hand;");
     }
 
     private String labelStyle(double size, ThemeColorRole role) {
