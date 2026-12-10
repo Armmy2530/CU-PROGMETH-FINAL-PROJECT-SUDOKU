@@ -310,7 +310,7 @@ public class ToolbarPane extends VBox implements ThemeListener {
         button.setGraphicTextGap(13.3);
         button.setPrefSize(150.2, 113.5);
         button.setStyle("-fx-background-color: "
-            + (active ? palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT) : "transparent")
+            + (active ? UiStyles.outerControlFill(palette) : "transparent")
             + "; -fx-background-radius: 16; -fx-padding: 6; -fx-cursor: hand; "
             + "-fx-font-family: 'Inter'; -fx-font-size: 18.36px; -fx-text-fill: "
             + palette.getColor(ThemeColorRole.TEXT_PRIMARY) + ";");
@@ -318,7 +318,7 @@ public class ToolbarPane extends VBox implements ThemeListener {
 
     private String buttonStyle(boolean selected) {
         return "-fx-font-family: 'Manrope'; -fx-font-size: 13px; -fx-background-color: "
-            + (selected ? palette.getColor(ThemeColorRole.CELL_SELECTED) : "transparent")
+            + (selected ? UiStyles.outerNumberPadFill(palette) : "transparent")
             + "; -fx-text-fill: " + palette.getColor(ThemeColorRole.TEXT_PRIMARY)
             + "; -fx-background-radius: 10; -fx-padding: 6 10; -fx-cursor: hand;";
     }

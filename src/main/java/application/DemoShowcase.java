@@ -209,9 +209,12 @@ public class DemoShowcase extends Application {
                 chip("CP Chula", () -> switchMode(ThemeModeOption.CP_CHULA)),
                 chip("Custom Studio", () -> {
                     shell.applyAppearance(shell.getAppearanceState()
-                        .withCustomColors("#D16D4F", "#F4EFE6", "#E5D7C3"));
+                        .withCustomColors("#3E6B89", "#EAF0F6", "#F5F0E7"));
                     if (shell.getChildren().contains(shell.getHomeView())) {
                         shell.getHomeView().setThemePopupOpen(true);
+                    } else if ((shell.getPlayView() != null)
+                            && shell.getChildren().contains(shell.getPlayView())) {
+                        shell.getPlayView().setThemePopupOpen(true);
                     }
                 })
             ),
@@ -437,10 +440,10 @@ public class DemoShowcase extends Application {
         steps.add(new CaptureStep(120, () -> switchMode(ThemeModeOption.CP_CHULA)));
         steps.add(new CaptureStep(220, () -> saveNodePng(shell, outputDir.resolve("02_home_cp.png"))));
 
-        // 3. Theme Mode — Custom Studio
+        // 3. Theme Mode — Custom Studio (outer theme & background tinted, board kept clean)
         steps.add(new CaptureStep(120, () -> {
             shell.applyAppearance(ThemeAppearanceState.defaultLight()
-                .withCustomColors("#AC7759", "#F5F0E7", "#D8C8AB"));
+                .withCustomColors("#3E6B89", "#EAF0F6", "#F5F0E7"));
             shell.getHomeView().setThemePopupOpen(true);
         }));
         steps.add(new CaptureStep(220, () -> saveNodePng(shell, outputDir.resolve("03_theme_custom_studio.png"))));
@@ -468,10 +471,10 @@ public class DemoShowcase extends Application {
         }));
         steps.add(new CaptureStep(220, () -> saveNodePng(shell, outputDir.resolve("06_play_dark_diagonal.png"))));
 
-        // 7. Pause Menu Overlay
+        // 7. Pause Menu Overlay (Diagonal mode showing Medium(Diagonal))
         steps.add(new CaptureStep(120, () -> {
             switchMode(ThemeModeOption.LIGHT);
-            startSampleStandard();
+            startSampleDiagonal();
             cheatPause();
         }));
         steps.add(new CaptureStep(340, () -> saveNodePng(shell, outputDir.resolve("07_pause_menu.png"))));
@@ -517,6 +520,14 @@ public class DemoShowcase extends Application {
         steps.add(new CaptureStep(100, this::cheatLoseOverlay));
         steps.add(new CaptureStep(380, () -> saveNodePng(shell, outputDir.resolve("14_cp_lose_overlay.png"))));
         addAnimationBurst(steps, outputDir, frameCounter, 16, 95, -1, null);
+
+        // 15. Play screen in Custom theme (dark outer + accent, independent clean board)
+        steps.add(new CaptureStep(120, () -> {
+            shell.applyAppearance(ThemeAppearanceState.defaultLight()
+                .withCustomColors("#4E8EC2", "#1A2433", "#F5F0E7"));
+            startSampleDiagonal();
+        }));
+        steps.add(new CaptureStep(220, () -> saveNodePng(shell, outputDir.resolve("15_play_custom_outer.png"))));
 
         steps.add(new CaptureStep(180, () -> {
             shell.shutdown();

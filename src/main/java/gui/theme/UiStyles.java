@@ -37,8 +37,8 @@ public final class UiStyles {
     public static final String DEFAULT_CUSTOM_THEME_HEX = "#AC7759";
     /** Default custom background color matching Figma Warm Cream. */
     public static final String DEFAULT_CUSTOM_BACKGROUND_HEX = "#F5F0E7";
-    /** Default custom 9x9 board color matching Figma Oat. */
-    public static final String DEFAULT_CUSTOM_BOARD_HEX = "#D8C8AB";
+    /** Default custom 9x9 board color matching Figma Light Warm Cream. */
+    public static final String DEFAULT_CUSTOM_BOARD_HEX = "#F5F0E7";
 
     /** Display serif font family used for screen headers and titles. */
     public static final String HEADER_FONT = "Cormorant Garamond";
@@ -251,7 +251,9 @@ public final class UiStyles {
         boolean darkBg = isDarkColor(bg);
         boolean darkCell = isDarkColor(cell);
 
-        Color surface = darkBg ? bg.interpolate(Color.WHITE, 0.08) : bg.interpolate(Color.web("#D8C8AB"), 0.25);
+        Color surface = darkBg
+            ? bg.interpolate(accent, 0.22).interpolate(Color.WHITE, 0.08)
+            : bg.interpolate(accent, 0.20);
         Color primaryText = darkBg ? Color.web("#F5F0E7") : Color.web("#49372B");
         Color secondaryText = darkBg ? Color.web("#D4C6B2") : Color.web("#6B5B4D");
         Color fixedText = darkCell ? Color.web("#F5F0E7") : Color.web("#49372B");
@@ -259,9 +261,9 @@ public final class UiStyles {
         Color noteText = darkCell ? Color.web("#D4C6B2") : Color.web("#6D6659");
         Color gridLine = darkCell ? cell.interpolate(Color.WHITE, 0.25) : cell.interpolate(Color.BLACK, 0.25);
         Color boxBorder = darkCell ? Color.web("#E3D5BE") : Color.web("#49372B");
-        Color selected = cell.interpolate(accent, 0.38);
-        Color peer = cell.interpolate(accent, 0.16);
-        Color sameDigit = cell.interpolate(accent, 0.26);
+        Color selected = cell.interpolate(accent, 0.28);
+        Color peer = cell.interpolate(accent, 0.12);
+        Color sameDigit = cell.interpolate(accent, 0.20);
         Color diagonal = darkCell ? cell.interpolate(Color.WHITE, 0.09) : cell.interpolate(Color.BLACK, 0.06);
         Color hint = darkCell ? Color.web("#505436") : Color.web("#E5E6C7");
         Color errorText = darkCell ? Color.web("#F4978E") : Color.web("#B44038");
@@ -310,6 +312,82 @@ public final class UiStyles {
             case CP_CHULA -> palette(UiTheme.CP);
             case CUSTOM -> customPalette(customTheme, customBg, customBoard);
         };
+    }
+
+    /**
+     * Returns the outer header divider color derived from the outer page background in Custom mode
+     * (and {@link ThemeColorRole#BOX_BORDER} in preset modes) so board color picks never obscure
+     * outer screen borders.
+     *
+     * @param palette active theme palette
+     * @return hex color string for outer horizontal dividers
+     */
+    public static String outerDividerColor(ThemePalette palette) {
+        Objects.requireNonNull(palette, "palette must not be null");
+        if ("Custom".equals(palette.getName())) {
+            Color bg = Color.web(palette.getColor(ThemeColorRole.BACKGROUND));
+            return isDarkColor(bg) ? "#D8C8AB" : "#49372B";
+        }
+        return palette.getColor(ThemeColorRole.BOX_BORDER);
+    }
+
+    /**
+     * Returns the outer card/control border color derived from the outer background and accent in
+     * Custom mode (and {@link ThemeColorRole#GRID_LINE} in preset modes).
+     *
+     * @param palette active theme palette
+     * @return hex color string for outer borders
+     */
+    public static String outerBorderColor(ThemePalette palette) {
+        Objects.requireNonNull(palette, "palette must not be null");
+        if ("Custom".equals(palette.getName())) {
+            Color bg = Color.web(palette.getColor(ThemeColorRole.BACKGROUND));
+            Color accent = Color.web(palette.getColor(ThemeColorRole.ACCENT));
+            return toHex(isDarkColor(bg)
+                ? bg.interpolate(Color.WHITE, 0.26)
+                : bg.interpolate(accent, 0.42));
+        }
+        return palette.getColor(ThemeColorRole.GRID_LINE);
+    }
+
+    /**
+     * Returns the outer chip/button surface fill derived from the outer background and accent in
+     * Custom mode (and {@link ThemeColorRole#CELL_PEER_HIGHLIGHT} in preset modes), isolating
+     * outer controls from 9x9 board color changes.
+     *
+     * @param palette active theme palette
+     * @return hex color string for outer pills and icon buttons
+     */
+    public static String outerControlFill(ThemePalette palette) {
+        Objects.requireNonNull(palette, "palette must not be null");
+        if ("Custom".equals(palette.getName())) {
+            Color bg = Color.web(palette.getColor(ThemeColorRole.BACKGROUND));
+            Color accent = Color.web(palette.getColor(ThemeColorRole.ACCENT));
+            return toHex(isDarkColor(bg)
+                ? bg.interpolate(accent, 0.24)
+                : bg.interpolate(accent, 0.16));
+        }
+        return palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT);
+    }
+
+    /**
+     * Returns the circular number-pad and active-option fill derived from the outer background and
+     * accent in Custom mode (and {@link ThemeColorRole#CELL_SELECTED} in preset modes), keeping
+     * outer digits high-contrast regardless of 9x9 board color.
+     *
+     * @param palette active theme palette
+     * @return hex color string for circular digit buttons and active rows
+     */
+    public static String outerNumberPadFill(ThemePalette palette) {
+        Objects.requireNonNull(palette, "palette must not be null");
+        if ("Custom".equals(palette.getName())) {
+            Color bg = Color.web(palette.getColor(ThemeColorRole.BACKGROUND));
+            Color accent = Color.web(palette.getColor(ThemeColorRole.ACCENT));
+            return toHex(isDarkColor(bg)
+                ? bg.interpolate(accent, 0.34)
+                : bg.interpolate(accent, 0.28));
+        }
+        return palette.getColor(ThemeColorRole.CELL_SELECTED);
     }
 
     /**

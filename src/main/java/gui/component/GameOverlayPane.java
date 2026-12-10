@@ -4,6 +4,7 @@
 package gui.component;
 
 import gui.theme.ThemeAppearanceState;
+import gui.theme.ThemeModeOption;
 import gui.theme.UiStyles;
 import gui.theme.UiTheme;
 import java.util.ArrayList;
@@ -170,7 +171,7 @@ public class GameOverlayPane extends StackPane {
         timeValue.setText(GameTimer.formatDuration(Math.max(0L, elapsedSeconds)));
         String diffText = difficulty == null ? "Easy" : difficulty.getDisplayName();
         if (variant == VariantType.DIAGONAL) {
-            modeValue.setText(diffText + " \u00B7 Diagonal");
+            modeValue.setText(diffText + "(Diagonal)");
         } else {
             modeValue.setText(diffText);
         }
@@ -229,9 +230,10 @@ public class GameOverlayPane extends StackPane {
         titleRow.getChildren().add(titleLabel);
 
         statsCard.setAlignment(Pos.CENTER);
-        statsCard.setPadding(new Insets(20, 28, 20, 28));
+        statsCard.setPadding(new Insets(20, 20, 20, 20));
         statsCard.setMaxWidth(366);
         statsCard.setPrefWidth(366);
+        modeValue.setMinWidth(Region.USE_PREF_SIZE);
         divider.setPrefHeight(1.5);
         divider.setMaxWidth(260);
         statsCard.getChildren().addAll(timeCaption, timeValue, divider, modeCaption, modeValue);
@@ -388,11 +390,13 @@ public class GameOverlayPane extends StackPane {
             backdrop.setStyle("-fx-background-color: rgba(245,240,231,0.72);");
         }
 
-        String cardBg = dark ? palette.getColor(ThemeColorRole.SURFACE) : "#D8C8AB";
-        String innerBg = dark ? palette.getColor(ThemeColorRole.BACKGROUND) : "#EBE0CC";
-        String primaryText = dark ? palette.getColor(ThemeColorRole.TEXT_PRIMARY) : "#4A3728";
-        String secondaryText = dark ? palette.getColor(ThemeColorRole.TEXT_SECONDARY) : "#6D5A48";
-        String dividerColor = dark ? palette.getColor(ThemeColorRole.GRID_LINE) : "#C7B79B";
+        boolean custom = appearanceState.getMode() == ThemeModeOption.CUSTOM;
+        boolean usePaletteSurfaces = dark || custom;
+        String cardBg = usePaletteSurfaces ? palette.getColor(ThemeColorRole.SURFACE) : "#D8C8AB";
+        String innerBg = usePaletteSurfaces ? palette.getColor(ThemeColorRole.BACKGROUND) : "#EBE0CC";
+        String primaryText = usePaletteSurfaces ? palette.getColor(ThemeColorRole.TEXT_PRIMARY) : "#4A3728";
+        String secondaryText = usePaletteSurfaces ? palette.getColor(ThemeColorRole.TEXT_SECONDARY) : "#6D5A48";
+        String dividerColor = usePaletteSurfaces ? UiStyles.outerBorderColor(palette) : "#C7B79B";
 
         card.setStyle("-fx-background-color: " + cardBg
             + "; -fx-background-radius: 26; -fx-border-color: " + dividerColor
@@ -415,7 +419,9 @@ public class GameOverlayPane extends StackPane {
 
         timeValue.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 52px;"
             + " -fx-font-weight: 700; -fx-text-fill: " + primaryText + ";");
-        modeValue.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 46px;"
+        boolean diagonalMode = (modeValue.getText() != null) && modeValue.getText().contains("(Diagonal)");
+        modeValue.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: "
+            + (diagonalMode ? "38px" : "46px") + ";"
             + " -fx-font-weight: 600; -fx-text-fill: " + primaryText + ";");
 
         String cacao = "#4A3728";
@@ -423,9 +429,9 @@ public class GameOverlayPane extends StackPane {
         String terracotta = "#AD7150";
         String accent = palette.getColor(ThemeColorRole.ACCENT);
 
-        stylePill(resumeButton, dark ? accent : cacao);
+        stylePill(resumeButton, usePaletteSurfaces ? accent : cacao);
         stylePill(restartButton, terracotta);
-        stylePill(newGameButton, dark ? accent : cacao);
+        stylePill(newGameButton, usePaletteSurfaces ? accent : cacao);
         stylePill(retryButton, terracotta);
         stylePill(homeButton, olive);
     }

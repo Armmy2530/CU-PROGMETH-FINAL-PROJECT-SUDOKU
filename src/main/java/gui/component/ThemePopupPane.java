@@ -337,8 +337,8 @@ public class ThemePopupPane extends HBox {
         String surface = palette.getColor(ThemeColorRole.SURFACE);
         String textPrimary = palette.getColor(ThemeColorRole.TEXT_PRIMARY);
         String textSecondary = palette.getColor(ThemeColorRole.TEXT_SECONDARY);
-        String selectedBg = palette.getColor(ThemeColorRole.CELL_SELECTED);
-        String border = palette.getColor(ThemeColorRole.GRID_LINE);
+        String selectedBg = UiStyles.outerNumberPadFill(palette);
+        String border = UiStyles.outerBorderColor(palette);
         String accent = palette.getColor(ThemeColorRole.ACCENT);
 
         String cardStyle = "-fx-background-color: " + surface

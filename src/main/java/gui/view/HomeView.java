@@ -7,6 +7,7 @@ import gui.component.CpArtwork;
 import gui.component.HowToPlayOverlay;
 import gui.component.ThemePopupPane;
 import gui.theme.ThemeAppearanceState;
+import gui.theme.ThemeModeOption;
 import gui.theme.UiStyles;
 import gui.theme.UiTheme;
 import java.util.EnumMap;
@@ -317,18 +318,23 @@ public class HomeView extends StackPane {
         cpSubtitleLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 26px;"
             + " -fx-text-fill: #594A3E;");
 
+        boolean custom = state.getMode() == ThemeModeOption.CUSTOM;
         String cardBg = cp
             ? "#D8C5AB"
-            : (state.isDarkSurface()
+            : ((state.isDarkSurface() || custom)
                 ? palette.getColor(ThemeColorRole.SURFACE)
                 : "#D8C5AB");
-        String cardBorder = state.isDarkSurface()
-            ? palette.getColor(ThemeColorRole.GRID_LINE)
+        String cardBorder = (state.isDarkSurface() || custom)
+            ? UiStyles.outerBorderColor(palette)
             : "rgba(73,55,43,0.12)";
         puzzleCard.setStyle("-fx-background-color: " + cardBg
             + "; -fx-background-radius: 36; -fx-border-color: " + cardBorder
             + "; -fx-border-radius: 36; -fx-border-width: 1.5;"
             + " -fx-effect: dropshadow(gaussian, rgba(40,28,18,0.16), 24, 0.08, 0, 10);");
+
+        modalBackdrop.setStyle(state.isDarkSurface()
+            ? "-fx-background-color: rgba(16,12,9,0.45);"
+            : "-fx-background-color: rgba(245,240,231,0.45);");
 
         chooseTitle.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 52px;"
             + " -fx-font-weight: 600; -fx-text-fill: " + (cp ? "#49372B" : primaryText) + ";");
@@ -523,7 +529,7 @@ public class HomeView extends StackPane {
             ? "rgba(255,255,255,0.08)"
             : "rgba(255,255,255,0.45)";
         String inactiveText = cp ? "#49372B" : palette.getColor(ThemeColorRole.TEXT_PRIMARY);
-        String border = cp ? "#6D785B" : palette.getColor(ThemeColorRole.GRID_LINE);
+        String border = cp ? "#6D785B" : UiStyles.outerBorderColor(palette);
 
         for (Map.Entry<VariantType, Button> entry : variantButtons.entrySet()) {
             boolean active = entry.getKey() == selectedVariant;
@@ -565,12 +571,15 @@ public class HomeView extends StackPane {
         String fill = appearanceState.isDarkSurface()
             ? "rgba(255,255,255,0.10)"
             : "rgba(255,255,255,0.55)";
-        String border = cp ? "#6D785B" : palette.getColor(ThemeColorRole.GRID_LINE);
+        String border = cp ? "#6D785B" : UiStyles.outerBorderColor(palette);
+        String continueFill = appearanceState.getMode() == ThemeModeOption.CUSTOM
+            ? palette.getColor(ThemeColorRole.ACCENT)
+            : "#4A3728";
         String baseStyle = "-fx-font-family: 'Manrope'; -fx-font-size: 15px; -fx-font-weight: 700;"
             + " -fx-background-radius: 999; -fx-border-radius: 999; -fx-border-width: 1.5;"
             + " -fx-padding: 8 16; -fx-cursor: hand;";
-        continueButton.setStyle(baseStyle + " -fx-background-color: #4A3728;"
-            + " -fx-text-fill: #FFFFFF; -fx-border-color: #4A3728;");
+        continueButton.setStyle(baseStyle + " -fx-background-color: " + continueFill + ";"
+            + " -fx-text-fill: #FFFFFF; -fx-border-color: " + continueFill + ";");
         creatorButton.setStyle(baseStyle + " -fx-background-color: " + fill
             + "; -fx-text-fill: " + text + "; -fx-border-color: " + border + ";");
         helpButton.setStyle(baseStyle + " -fx-background-color: " + fill

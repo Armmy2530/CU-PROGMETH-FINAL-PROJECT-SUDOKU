@@ -208,7 +208,7 @@ public class BoardCreatorView extends StackPane {
         String bg = palette.getColor(ThemeColorRole.BACKGROUND);
         String surface = palette.getColor(ThemeColorRole.SURFACE);
         String primary = palette.getColor(ThemeColorRole.TEXT_PRIMARY);
-        String border = palette.getColor(ThemeColorRole.GRID_LINE);
+        String border = UiStyles.outerBorderColor(palette);
         String accent = palette.getColor(ThemeColorRole.ACCENT);
 
         canvas.setStyle("-fx-background-color: " + bg + ";");
@@ -218,7 +218,7 @@ public class BoardCreatorView extends StackPane {
         numberPad.onThemeChanged(palette);
         numberPad.setUiTheme(state.getUiTheme());
 
-        header.setStyle("-fx-border-color: " + palette.getColor(ThemeColorRole.BOX_BORDER)
+        header.setStyle("-fx-border-color: " + UiStyles.outerDividerColor(palette)
             + "; -fx-border-width: 0 0 3 0;");
         titleLabel.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 48px;"
             + " -fx-font-weight: 600; -fx-text-fill: " + primary + ";");
@@ -395,7 +395,7 @@ public class BoardCreatorView extends StackPane {
     private void styleChip(Button button, boolean active, ThemePalette palette) {
         String fill = active
             ? palette.getColor(ThemeColorRole.ACCENT)
-            : palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT);
+            : UiStyles.outerControlFill(palette);
         String text = active ? "#FFFFFF" : palette.getColor(ThemeColorRole.TEXT_PRIMARY);
         button.setStyle("-fx-background-color: " + fill + "; -fx-text-fill: " + text
             + "; -fx-font-family: 'Manrope'; -fx-font-size: 15px; -fx-font-weight: 700;"
