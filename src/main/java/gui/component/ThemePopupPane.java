@@ -21,6 +21,7 @@ import javafx.scene.image.Image;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
@@ -54,6 +55,9 @@ public class ThemePopupPane extends HBox {
     private final ColorPicker themeColorPicker = new ColorPicker();
     private final ColorPicker backgroundColorPicker = new ColorPicker();
     private final ColorPicker boardColorPicker = new ColorPicker();
+    private final Circle themeSwatch = new Circle(21);
+    private final Circle backgroundSwatch = new Circle(21);
+    private final Circle boardSwatch = new Circle(21);
     private final Button backgroundImageButton = new Button("+");
     private final Button clearBackgroundImageButton = new Button("\u00D7");
     private final Button boardImageButton = new Button("+");
@@ -173,16 +177,18 @@ public class ThemePopupPane extends HBox {
         customCard.setPadding(new Insets(26, 30, 28, 30));
         customCard.setMinWidth(460);
         customCard.setPrefWidth(460);
-        customCard.setTranslateY(138);
+        customCard.setTranslateY(76);
 
         HBox columnsHeader = new HBox();
         columnsHeader.setAlignment(Pos.CENTER_LEFT);
         Region nameSpacer = new Region();
-        nameSpacer.setMinWidth(210);
-        nameSpacer.setPrefWidth(210);
-        colorHeader.setMinWidth(92);
+        nameSpacer.setMinWidth(206);
+        nameSpacer.setPrefWidth(206);
+        colorHeader.setMinWidth(96);
+        colorHeader.setPrefWidth(96);
         colorHeader.setAlignment(Pos.CENTER);
-        imageHeader.setMinWidth(92);
+        imageHeader.setMinWidth(96);
+        imageHeader.setPrefWidth(96);
         imageHeader.setAlignment(Pos.CENTER);
         columnsHeader.getChildren().addAll(nameSpacer, colorHeader, imageHeader);
 
@@ -195,10 +201,10 @@ public class ThemePopupPane extends HBox {
         configureImageButtons(boardImageButton, clearBoardImageButton,
             "Choose board 9x9 image", false);
 
-        HBox themeColorRow = buildCustomRow(customRowLabels[0], themeColorPicker, null, null);
-        HBox backgroundRow = buildCustomRow(customRowLabels[1], backgroundColorPicker,
+        HBox themeColorRow = buildCustomRow(customRowLabels[0], themeSwatch, themeColorPicker, null, null);
+        HBox backgroundRow = buildCustomRow(customRowLabels[1], backgroundSwatch, backgroundColorPicker,
             backgroundImageButton, clearBackgroundImageButton);
-        HBox boardRow = buildCustomRow(customRowLabels[2], boardColorPicker,
+        HBox boardRow = buildCustomRow(customRowLabels[2], boardSwatch, boardColorPicker,
             boardImageButton, clearBoardImageButton);
 
         customCard.getChildren().addAll(
@@ -212,9 +218,11 @@ public class ThemePopupPane extends HBox {
 
     private void configureColorPicker(ColorPicker picker, String accessibleLabel) {
         picker.setAccessibleText(accessibleLabel);
-        picker.setPrefSize(52, 42);
-        picker.setMinSize(52, 42);
-        picker.setMaxSize(52, 42);
+        picker.setPrefSize(46, 46);
+        picker.setMinSize(46, 46);
+        picker.setMaxSize(46, 46);
+        picker.setOpacity(0.0);
+        picker.setStyle("-fx-cursor: hand;");
         picker.setOnAction(event -> {
             if (!updatingControls) {
                 applyCustomColors();
@@ -245,18 +253,27 @@ public class ThemePopupPane extends HBox {
 
     private HBox buildCustomRow(
             Label rowLabel,
+            Circle swatch,
             ColorPicker picker,
             Button imageButton,
             Button clearButton) {
-        rowLabel.setMinWidth(210);
-        rowLabel.setPrefWidth(210);
+        rowLabel.setMinWidth(206);
+        rowLabel.setPrefWidth(206);
 
-        HBox colorCell = new HBox(picker);
-        colorCell.setMinWidth(92);
+        swatch.setMouseTransparent(true);
+        StackPane swatchStack = new StackPane(swatch, picker);
+        swatchStack.setMinSize(46, 46);
+        swatchStack.setPrefSize(46, 46);
+        swatchStack.setAlignment(Pos.CENTER);
+
+        HBox colorCell = new HBox(swatchStack);
+        colorCell.setMinWidth(96);
+        colorCell.setPrefWidth(96);
         colorCell.setAlignment(Pos.CENTER);
 
         HBox imageCell = new HBox(6);
-        imageCell.setMinWidth(92);
+        imageCell.setMinWidth(96);
+        imageCell.setPrefWidth(96);
         imageCell.setAlignment(Pos.CENTER);
         if ((imageButton != null) && (clearButton != null)) {
             imageCell.getChildren().addAll(imageButton, clearButton);
@@ -358,9 +375,9 @@ public class ThemePopupPane extends HBox {
                 + "; -fx-background-radius: 14; -fx-padding: 8 14; -fx-cursor: hand;");
         }
 
-        stylePicker(themeColorPicker, state.getCustomThemeHex(), border);
-        stylePicker(backgroundColorPicker, state.getCustomBackgroundHex(), border);
-        stylePicker(boardColorPicker, state.getCustomBoardHex(), border);
+        styleSwatch(themeSwatch, themeColorPicker, state.getCustomThemeHex(), border);
+        styleSwatch(backgroundSwatch, backgroundColorPicker, state.getCustomBackgroundHex(), border);
+        styleSwatch(boardSwatch, boardColorPicker, state.getCustomBoardHex(), border);
 
         String imgBtnStyle = "-fx-background-color: transparent; -fx-border-color: " + textPrimary
             + "; -fx-border-width: 1.5; -fx-border-radius: 10; -fx-background-radius: 10;"
@@ -409,13 +426,10 @@ public class ThemePopupPane extends HBox {
         return arrow;
     }
 
-    private void stylePicker(ColorPicker picker, String swatchHex, String borderHex) {
-        picker.setStyle("-fx-background-color: " + swatchHex
-            + "; -fx-background-radius: 999; -fx-border-color: " + borderHex
-            + "; -fx-border-radius: 999; -fx-border-width: 2; -fx-color-label-visible: false;"
-            + " -fx-cursor: hand;");
-        Circle preview = new Circle(10, Color.web(swatchHex));
-        preview.setStroke(Color.web(borderHex));
+    private void styleSwatch(Circle swatch, ColorPicker picker, String swatchHex, String borderHex) {
+        swatch.setFill(Color.web(swatchHex));
+        swatch.setStroke(Color.web(borderHex));
+        swatch.setStrokeWidth(2.0);
         picker.setAccessibleHelp("Current color " + swatchHex);
     }
 }

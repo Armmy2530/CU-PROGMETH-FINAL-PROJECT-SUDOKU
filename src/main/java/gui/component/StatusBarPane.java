@@ -71,7 +71,7 @@ public class StatusBarPane extends HBox implements ThemeListener {
         UiStyles.loadFonts();
         getStyleClass().add("status-bar");
         setAlignment(Pos.CENTER_LEFT);
-        setPadding(new Insets(3, 60, 12, 48));
+        setPadding(new Insets(6, 106, 12, 106));
 
         backHomeButton.setAccessibleText("Back to Home");
         backHomeButton.setGraphic(backIcon);
@@ -103,11 +103,13 @@ public class StatusBarPane extends HBox implements ThemeListener {
         themeButton.setManaged(false);
 
         VBox mode = new VBox(captions[1], difficultyLabel);
-        mode.setMinWidth(150);
+        mode.setAlignment(Pos.CENTER_LEFT);
+        mode.setMinWidth(165);
         captions[1].setText("Mode");
         difficultyLabel.setMinWidth(Region.USE_PREF_SIZE);
 
         VBox time = new VBox(captions[2], timerLabel);
+        time.setAlignment(Pos.CENTER_LEFT);
         time.setMinWidth(Region.USE_PREF_SIZE);
         timerLabel.setMinWidth(Region.USE_PREF_SIZE);
         pauseButton.setStyle("-fx-padding: 0; -fx-background-color: transparent; -fx-cursor: hand;");

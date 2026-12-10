@@ -415,9 +415,6 @@ public class AppShell extends StackPane implements GameStateListener {
     private SudokuPlayView createPlayView() {
         SudokuPlayView view = new SudokuPlayView(session, appearanceState);
         view.setOnAppearanceChanged(this::applyAppearance);
-        view.getStatusBar().setOnBackHome(this::showHome);
-        view.getStatusBar().setOnRedo(() ->
-            handleToolbarAction(view, ToolbarPane.Action.REDO, () -> togglePause(view)));
         view.getStatusBar().setOnMuteToggle(() -> toggleMute(view));
         view.getStatusBar().setMuted(soundManager.isMuted());
         view.getStatusBar().setOnThemeToggle(() ->

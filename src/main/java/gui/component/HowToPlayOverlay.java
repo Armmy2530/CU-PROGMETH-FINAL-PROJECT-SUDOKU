@@ -58,12 +58,13 @@ public class HowToPlayOverlay extends StackPane {
 
         card.setAlignment(Pos.TOP_LEFT);
         card.setPadding(new Insets(38, 44, 38, 44));
-        card.setMaxSize(760, 680);
-        card.setPrefSize(760, 680);
+        card.setMaxSize(800, 650);
+        card.setPrefSize(800, 650);
 
         rulesBody.setWrapText(true);
-        shortcutsGrid.setHgap(28);
-        shortcutsGrid.setVgap(10);
+        rulesBody.setMinHeight(Region.USE_PREF_SIZE);
+        shortcutsGrid.setHgap(20);
+        shortcutsGrid.setVgap(12);
 
         populateShortcuts();
 
@@ -164,17 +165,20 @@ public class HowToPlayOverlay extends StackPane {
             {"Arrows / WASD", "Move selected cell"},
             {"N", "Toggle Pencil Notes mode"},
             {"Backspace / Del", "Erase selected cell"},
-            {"Ctrl+Z", "Undo last action"},
-            {"Ctrl+Y / Ctrl+Shift+Z", "Redo action"},
-            {"H / Shift+H", "Show Hint / Apply Hint"},
+            {"Ctrl+Z / Ctrl+Y", "Undo or Redo action"},
             {"Space / Esc", "Pause or Resume"},
+            {"H / Shift+H", "Show Hint / Apply Hint"},
             {"M", "Mute or Unmute sound"}
         };
         for (int index = 0; index < entries.length; index++) {
             int colPair = (index % 2) * 2;
             int row = index / 2;
-            shortcutsGrid.add(new Label(entries[index][0]), colPair, row);
-            shortcutsGrid.add(new Label(entries[index][1]), colPair + 1, row);
+            Label key = new Label(entries[index][0]);
+            Label desc = new Label(entries[index][1]);
+            key.setMinWidth(Region.USE_PREF_SIZE);
+            desc.setMinWidth(Region.USE_PREF_SIZE);
+            shortcutsGrid.add(key, colPair, row);
+            shortcutsGrid.add(desc, colPair + 1, row);
         }
     }
 }

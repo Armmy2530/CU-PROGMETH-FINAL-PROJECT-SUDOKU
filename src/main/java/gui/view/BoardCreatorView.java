@@ -248,7 +248,7 @@ public class BoardCreatorView extends StackPane {
 
     private void buildHeader() {
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setPadding(new Insets(16, 72, 16, 72));
+        header.setPadding(new Insets(16, 106, 16, 106));
         backButton.setOnAction(event -> {
             if (onBackHome != null) {
                 onBackHome.run();
@@ -267,8 +267,12 @@ public class BoardCreatorView extends StackPane {
         place(boardPane, 106, 180, 675, 675);
 
         statusLabel.setWrapText(true);
-        statusLabel.setPrefWidth(460);
+        statusLabel.setAlignment(Pos.CENTER);
+        statusLabel.setPrefWidth(390);
+        statusLabel.setMaxWidth(390);
 
+        numberPad.setMaxSize(390, 390);
+        numberPad.setPrefSize(390, 390);
         numberPad.setOnNumberSelected(this::applyCreatorDigit);
         clearCellButton.setOnAction(event -> applyCreatorDigit(Cell.EMPTY_VALUE));
         clearBoardButton.setOnAction(event -> resetCreator(activeVariant));
@@ -277,7 +281,7 @@ public class BoardCreatorView extends StackPane {
         exportButton.setOnAction(event -> exportBoard());
 
         HBox difficultyRow = new HBox(10);
-        difficultyRow.setAlignment(Pos.CENTER_LEFT);
+        difficultyRow.setAlignment(Pos.CENTER);
         for (Difficulty difficulty : Difficulty.values()) {
             Button btn = new Button(difficulty.getDisplayName());
             btn.setOnAction(event -> {
@@ -288,7 +292,7 @@ public class BoardCreatorView extends StackPane {
             difficultyRow.getChildren().add(btn);
         }
 
-        playButton.setPrefWidth(410);
+        playButton.setPrefWidth(390);
         playButton.setMinHeight(60);
         playButton.setDisable(true);
         playButton.setOnAction(event -> {
@@ -305,13 +309,13 @@ public class BoardCreatorView extends StackPane {
 
         HBox row1 = new HBox(12, clearCellButton, clearBoardButton, validateButton);
         HBox row2 = new HBox(12, importButton, exportButton);
-        row1.setAlignment(Pos.CENTER_LEFT);
-        row2.setAlignment(Pos.CENTER_LEFT);
+        row1.setAlignment(Pos.CENTER);
+        row2.setAlignment(Pos.CENTER);
 
-        controlPanel.setAlignment(Pos.TOP_LEFT);
+        controlPanel.setAlignment(Pos.TOP_CENTER);
         controlPanel.getChildren().addAll(
             statusLabel, row1, row2, difficultyRow, numberPad, playButton);
-        place(controlPanel, 860, 140, 480, 810);
+        place(controlPanel, 912, 152, 422, 780);
     }
 
     private void applyCreatorDigit(int digit) {

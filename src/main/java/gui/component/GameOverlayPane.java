@@ -20,6 +20,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
@@ -29,7 +30,9 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.shape.SVGPath;
 import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.shape.StrokeLineJoin;
 import javafx.util.Duration;
 import logic.board.Difficulty;
 import logic.board.VariantType;
@@ -76,8 +79,8 @@ public class GameOverlayPane extends StackPane {
     private final Button resumeButton = new Button("Resume");
     private final Button restartButton = new Button("Restart");
     private final Button newGameButton = new Button("New Game");
-    private final Button retryButton = new Button("Retry \u21BB");
-    private final Button homeButton = new Button("Home \u2302");
+    private final Button retryButton = new Button("Retry");
+    private final Button homeButton = new Button("Home");
     private final List<Animation> activeAnimations = new ArrayList<>();
 
     private OverlayKind activeKind;
@@ -225,7 +228,7 @@ public class GameOverlayPane extends StackPane {
         titleRow.getChildren().add(titleLabel);
 
         statsCard.setAlignment(Pos.CENTER);
-        statsCard.setPadding(new Insets(26, 28, 26, 28));
+        statsCard.setPadding(new Insets(20, 28, 20, 28));
         statsCard.setMaxWidth(366);
         statsCard.setPrefWidth(366);
         divider.setPrefHeight(1.5);
@@ -253,11 +256,18 @@ public class GameOverlayPane extends StackPane {
                 onRestart.run();
             }
         });
+        retryButton.setGraphic(createRetryIcon());
+        retryButton.setContentDisplay(ContentDisplay.RIGHT);
+        retryButton.setGraphicTextGap(12);
+
         configurePillButton(homeButton, () -> {
             if (onHome != null) {
                 onHome.run();
             }
         });
+        homeButton.setGraphic(createHomeIcon());
+        homeButton.setContentDisplay(ContentDisplay.RIGHT);
+        homeButton.setGraphicTextGap(12);
 
         card.getChildren().addAll(titleRow, subtitleLabel, statsCard, buttonStack);
     }
@@ -336,6 +346,28 @@ public class GameOverlayPane extends StackPane {
         return lines;
     }
 
+    private static Node createHomeIcon() {
+        SVGPath house = new SVGPath();
+        house.setContent("M 12 3 L 2 12 H 5 V 21 H 10 V 15 H 14 V 21 H 19 V 12 H 22 Z");
+        house.setFill(Color.WHITE);
+        house.setScaleX(1.15);
+        house.setScaleY(1.15);
+        return house;
+    }
+
+    private static Node createRetryIcon() {
+        SVGPath retry = new SVGPath();
+        retry.setContent("M 20 12 A 8 8 0 1 1 17.6 6.3 M 18 3 V 7.5 H 13.5");
+        retry.setFill(Color.TRANSPARENT);
+        retry.setStroke(Color.WHITE);
+        retry.setStrokeWidth(2.6);
+        retry.setStrokeLineCap(StrokeLineCap.ROUND);
+        retry.setStrokeLineJoin(StrokeLineJoin.ROUND);
+        retry.setScaleX(1.1);
+        retry.setScaleY(1.1);
+        return retry;
+    }
+
     private void applyStyles() {
         ThemePalette palette = appearanceState.getPalette();
         boolean cp = appearanceState.getUiTheme() == UiTheme.CP;
@@ -380,9 +412,9 @@ public class GameOverlayPane extends StackPane {
         timeCaption.setStyle(captionStyle);
         modeCaption.setStyle(captionStyle);
 
-        timeValue.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 60px;"
-            + " -fx-font-weight: 600; -fx-text-fill: " + primaryText + ";");
-        modeValue.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 44px;"
+        timeValue.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 52px;"
+            + " -fx-font-weight: 700; -fx-text-fill: " + primaryText + ";");
+        modeValue.setStyle("-fx-font-family: '" + UiStyles.HEADER_FONT + "'; -fx-font-size: 46px;"
             + " -fx-font-weight: 600; -fx-text-fill: " + primaryText + ";");
 
         String cacao = "#4A3728";

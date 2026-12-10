@@ -22,6 +22,7 @@ import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.effect.GaussianBlur;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
@@ -29,6 +30,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 import logic.board.Difficulty;
 import logic.board.VariantType;
@@ -43,9 +45,11 @@ public class HomeView extends StackPane {
 
     private static final double DESIGN_WIDTH = 1440.0;
     private static final double DESIGN_HEIGHT = 1024.0;
+    private static final double MODAL_BLUR_RADIUS = 14.0;
     private static final Duration PRESS_ANIM_DURATION = Duration.millis(110);
 
     private final Pane canvas = new Pane();
+    private final Pane homeContentLayer = new Pane();
     private final Group scaled;
     private final ImageView cpBackground = UiStyles.image("background-cp", DESIGN_WIDTH, DESIGN_HEIGHT);
     private final ImageView customBackground = new ImageView();
@@ -97,6 +101,11 @@ public class HomeView extends StackPane {
         canvas.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
         canvas.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
 
+        homeContentLayer.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        homeContentLayer.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        homeContentLayer.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        homeContentLayer.setClip(new Rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT));
+
         configureBackgroundLayers();
         configureThemeModeButton();
         configureNormalBrand();
@@ -104,14 +113,24 @@ public class HomeView extends StackPane {
         configurePuzzleCard();
         configureThemeOverlay();
 
-        canvas.getChildren().addAll(
+        homeContentLayer.getChildren().addAll(
             cpBackground,
             customBackground,
             cpVeil,
             normalBrandBox,
             cpBrandBox,
             puzzleCard,
-            themeModeButton,
+            themeModeButton
+        );
+        Runnable syncBlur = () -> {
+            boolean modalOpen = themePopup.isVisible() || howToPlayOverlay.isVisible();
+            homeContentLayer.setEffect(modalOpen ? new GaussianBlur(MODAL_BLUR_RADIUS) : null);
+        };
+        themePopup.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlur.run());
+        howToPlayOverlay.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlur.run());
+
+        canvas.getChildren().addAll(
+            homeContentLayer,
             modalBackdrop,
             themePopup,
             howToPlayOverlay
@@ -247,8 +266,10 @@ public class HomeView extends StackPane {
         boolean cp = state.getUiTheme() == UiTheme.CP;
         boolean hasCustomBg = state.getCustomBackgroundImage() != null;
 
-        canvas.setStyle("-fx-background-color: " + palette.getColor(ThemeColorRole.BACKGROUND) + ";");
-        setStyle("-fx-background-color: " + palette.getColor(ThemeColorRole.BACKGROUND) + ";");
+        String bgHex = palette.getColor(ThemeColorRole.BACKGROUND);
+        homeContentLayer.setStyle("-fx-background-color: " + bgHex + ";");
+        canvas.setStyle("-fx-background-color: " + bgHex + ";");
+        setStyle("-fx-background-color: " + bgHex + ";");
 
         cpBackground.setVisible(cp);
         cpVeil.setVisible(cp || hasCustomBg);
@@ -362,9 +383,11 @@ public class HomeView extends StackPane {
         cpRow.setAlignment(Pos.CENTER);
         normalSubtitleLabel.setWrapText(true);
         normalSubtitleLabel.setAlignment(Pos.CENTER);
+        VBox.setMargin(normalSudokuLabel, new Insets(-24, 0, 0, 0));
+        VBox.setMargin(normalSubtitleLabel, new Insets(10, 0, 0, 0));
         normalBrandBox.setAlignment(Pos.CENTER);
         normalBrandBox.getChildren().addAll(cpRow, normalSudokuLabel, normalSubtitleLabel);
-        place(normalBrandBox, 88, 255, 580, 480);
+        place(normalBrandBox, 88, 250, 580, 480);
     }
 
     private void configureCpBrand() {
@@ -375,8 +398,8 @@ public class HomeView extends StackPane {
     }
 
     private void configurePuzzleCard() {
-        puzzleCard.setAlignment(Pos.TOP_CENTER);
-        puzzleCard.setPadding(new Insets(42, 54, 40, 54));
+        puzzleCard.setAlignment(Pos.CENTER);
+        puzzleCard.setPadding(new Insets(36, 54, 36, 54));
 
         variantBar.setAlignment(Pos.CENTER);
         for (VariantType variant : VariantType.values()) {
@@ -433,7 +456,7 @@ public class HomeView extends StackPane {
         loadingLabel.setManaged(false);
 
         puzzleCard.getChildren().addAll(chooseTitle, variantBar, diffStack, utilityBar, loadingLabel);
-        place(puzzleCard, 742, 118, 578, 792);
+        place(puzzleCard, 742, 146, 578, 732);
         place(howToPlayOverlay, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
     }
 

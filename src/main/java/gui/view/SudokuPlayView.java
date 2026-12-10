@@ -148,8 +148,12 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
             hintBanner,
             celebrationOverlay
         );
-        gameOverlay.visibleProperty().addListener((obs, wasVisible, isVisible) ->
-            playContentLayer.setEffect(isVisible ? new GaussianBlur(MODAL_BLUR_RADIUS) : null));
+        Runnable syncBlur = () -> {
+            boolean modalOpen = gameOverlay.isVisible() || themePopup.isVisible();
+            playContentLayer.setEffect(modalOpen ? new GaussianBlur(MODAL_BLUR_RADIUS) : null);
+        };
+        gameOverlay.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlur.run());
+        themePopup.visibleProperty().addListener((obs, oldVal, newVal) -> syncBlur.run());
 
         canvas.getChildren().addAll(
             playContentLayer,
@@ -394,11 +398,13 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         footer.setVisible(cp);
         place(statusBar, 0, 0, DESIGN_WIDTH, 114);
         place(presentation, cp ? 105 : 106, cp ? 124 : 220, cp ? 680 : 675, cp ? 776 : 675);
-        place(toolbar, 954, 220, 365, 240);
-        place(numberPad, cp ? 908.999 : 926, cp ? 454.873 : 505,
-            cp ? 418.002 : 390, cp ? 446.253 : 390);
+        place(toolbar, 938.5, cp ? 228.0 : 246.0, 365, 236);
+        place(numberPad, cp ? 912.0 : 926.0, cp ? 458.0 : 505.0,
+            cp ? 418.0 : 390.0, cp ? 446.0 : 390.0);
         place(footer, 114, 933, 1226, 67);
-        place(hintBanner, 820, 118, 560, 100);
+        hintBanner.setPrefWidth(520);
+        hintBanner.setMaxWidth(520);
+        place(hintBanner, 861, 118, 520, 102);
         place(celebrationOverlay, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
         place(gameOverlay, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
         gameOverlay.applyAppearance(state);
