@@ -40,6 +40,11 @@ package "gui.theme" {
         +{static} darkPalette() : ThemePalette
         +{static} customPalette(String, String, String) : ThemePalette
     }
+
+    class ThemePreferencesStore {
+        +loadOrDefault() : ThemeAppearanceState
+        +saveQuietly(ThemeAppearanceState) : void
+    }
 }
 
 package "gui.audio" {

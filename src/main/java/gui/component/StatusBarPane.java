@@ -36,6 +36,7 @@ public class StatusBarPane extends HBox implements ThemeListener {
         new Label("Mistakes")
     };
     private final Button backHomeButton = new Button("\u2190");
+    private final Button redoButton = new Button("\u21AA");
     private final Button muteButton = new Button("\uD83D\uDD0A");
     private final Button themeButton = new Button();
     private final Button pauseButton = new Button();
@@ -63,6 +64,13 @@ public class StatusBarPane extends HBox implements ThemeListener {
         backHomeButton.setPrefSize(48, 48);
         backHomeButton.setVisible(false);
         backHomeButton.setManaged(false);
+
+        redoButton.setAccessibleText("Redo");
+        redoButton.setMinSize(48, 48);
+        redoButton.setPrefSize(48, 48);
+        redoButton.setDisable(true);
+        redoButton.setVisible(false);
+        redoButton.setManaged(false);
 
         muteButton.setAccessibleText("Toggle Sound");
         muteButton.setMinSize(48, 48);
@@ -97,6 +105,7 @@ public class StatusBarPane extends HBox implements ThemeListener {
             pauseButton,
             variantLabel,
             spacer,
+            redoButton,
             muteButton,
             themeButton,
             mistakeTitle,
@@ -209,6 +218,31 @@ public class StatusBarPane extends HBox implements ThemeListener {
     }
 
     /**
+     * Registers the Redo button callback and reveals the Redo control when non-null.
+     *
+     * @param handler callback invoked when Redo is clicked, or null to hide
+     */
+    public void setOnRedo(Runnable handler) {
+        boolean visible = handler != null;
+        redoButton.setVisible(visible);
+        redoButton.setManaged(visible);
+        redoButton.setOnAction(event -> {
+            if (handler != null) {
+                handler.run();
+            }
+        });
+    }
+
+    /**
+     * Enables or disables the header Redo button.
+     *
+     * @param enabled {@code true} when redo is available
+     */
+    public void setRedoEnabled(boolean enabled) {
+        redoButton.setDisable(!enabled);
+    }
+
+    /**
      * Registers the mute toggle callback and reveals the sound toggle button when non-null.
      *
      * @param handler callback invoked when toggling audio mute, or null to hide
@@ -292,6 +326,10 @@ public class StatusBarPane extends HBox implements ThemeListener {
         backHomeButton.setStyle("-fx-background-color: " + palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT)
             + "; -fx-text-fill: " + palette.getColor(ThemeColorRole.TEXT_PRIMARY)
             + "; -fx-font-family: 'Manrope'; -fx-font-size: 26px; -fx-font-weight: 700;"
+            + " -fx-background-radius: 999; -fx-cursor: hand;");
+        redoButton.setStyle("-fx-background-color: " + palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT)
+            + "; -fx-text-fill: " + palette.getColor(ThemeColorRole.TEXT_PRIMARY)
+            + "; -fx-font-family: 'Manrope'; -fx-font-size: 24px; -fx-font-weight: 700;"
             + " -fx-background-radius: 999; -fx-cursor: hand;");
         muteButton.setStyle("-fx-background-color: " + palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT)
             + "; -fx-text-fill: " + palette.getColor(ThemeColorRole.TEXT_PRIMARY)

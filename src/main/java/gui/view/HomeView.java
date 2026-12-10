@@ -74,6 +74,7 @@ public class HomeView extends StackPane {
     private final Button continueButton = new Button("Continue Saved");
     private final Button creatorButton = new Button("Board Creator");
     private final Button helpButton = new Button("? Help");
+    private final Label loadingLabel = new Label("Generating puzzle...");
     private final HowToPlayOverlay howToPlayOverlay = new HowToPlayOverlay();
 
     private ThemeAppearanceState appearanceState;
@@ -169,6 +170,24 @@ public class HomeView extends StackPane {
     public void setSavedGameAvailable(boolean available) {
         continueButton.setVisible(available);
         continueButton.setManaged(available);
+    }
+
+    /**
+     * Toggles the puzzle-generation loading state, disabling puzzle start buttons while busy.
+     *
+     * @param generating {@code true} while a puzzle is being generated on a background thread
+     */
+    public void setGenerating(boolean generating) {
+        loadingLabel.setVisible(generating);
+        loadingLabel.setManaged(generating);
+        for (Button button : difficultyButtons.values()) {
+            button.setDisable(generating);
+        }
+        for (Button button : variantButtons.values()) {
+            button.setDisable(generating);
+        }
+        continueButton.setDisable(generating);
+        creatorButton.setDisable(generating);
     }
 
     /**
@@ -403,7 +422,10 @@ public class HomeView extends StackPane {
         utilityBar.setAlignment(Pos.CENTER);
         utilityBar.getChildren().addAll(continueButton, creatorButton, helpButton);
 
-        puzzleCard.getChildren().addAll(chooseTitle, variantBar, diffStack, utilityBar);
+        loadingLabel.setVisible(false);
+        loadingLabel.setManaged(false);
+
+        puzzleCard.getChildren().addAll(chooseTitle, variantBar, diffStack, utilityBar, loadingLabel);
         place(puzzleCard, 742, 118, 578, 792);
         place(howToPlayOverlay, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
     }
@@ -493,6 +515,8 @@ public class HomeView extends StackPane {
             + "; -fx-text-fill: " + text + "; -fx-border-color: " + border + ";");
         helpButton.setStyle(baseStyle + " -fx-background-color: " + fill
             + "; -fx-text-fill: " + text + "; -fx-border-color: " + border + ";");
+        loadingLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 16px; -fx-font-weight: 700;"
+            + " -fx-text-fill: " + text + ";");
     }
 
     private String cpDifficultyPrefix(Difficulty difficulty) {

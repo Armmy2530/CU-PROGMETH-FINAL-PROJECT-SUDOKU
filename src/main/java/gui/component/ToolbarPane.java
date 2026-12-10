@@ -57,6 +57,7 @@ public class ToolbarPane extends VBox implements ThemeListener {
     private ThemePalette palette;
     private Consumer<InputMode> onModeChanged;
     private Consumer<Action> onAction;
+    private Runnable onImmediateErase;
 
     /**
      * Creates controls with Pen selected; Undo, Redo and Apply Hint start disabled.
@@ -118,6 +119,16 @@ public class ToolbarPane extends VBox implements ThemeListener {
      */
     public void setOnAction(Consumer<Action> handler) {
         onAction = handler;
+    }
+
+    /**
+     * Registers an immediate-erase handler. When set, clicking Erase clears the selected cell
+     * immediately without switching out of Pen or Pencil Notes mode.
+     *
+     * @param handler immediate erase callback, or null to use sticky {@link InputMode#ERASE}
+     */
+    public void setOnImmediateErase(Runnable handler) {
+        onImmediateErase = handler;
     }
 
     /**
@@ -209,6 +220,14 @@ public class ToolbarPane extends VBox implements ThemeListener {
         button.setToggleGroup(modeGroup);
         button.setMinHeight(40.0);
         button.setOnAction(event -> {
+            if ((mode == InputMode.ERASE) && (onImmediateErase != null)) {
+                InputMode preserved = modeButtons.get(InputMode.NOTE).isSelected()
+                    ? InputMode.NOTE
+                    : InputMode.PEN;
+                setInputMode(preserved);
+                onImmediateErase.run();
+                return;
+            }
             InputMode chosen = ((mode == InputMode.NOTE) && !button.isSelected())
                 ? InputMode.PEN
                 : mode;

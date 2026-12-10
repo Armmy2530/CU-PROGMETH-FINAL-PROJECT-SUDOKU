@@ -5,9 +5,12 @@ package gui.view;
 
 import gui.component.BoardGridPane;
 import gui.component.NumberPadPane;
+import gui.controller.KeyboardShortcutHandler.ShortcutAction;
 import gui.theme.ThemeAppearanceState;
 import gui.theme.UiStyles;
 import java.io.File;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import javafx.geometry.Insets;
@@ -37,9 +40,8 @@ import logic.theme.ThemePalette;
 
 /**
  * Scaled 1440x1024 Board Creator workspace reusing {@link BoardGridPane} and {@link NumberPadPane},
- * wired to {@link GameSession#enterBoardCreator(VariantType)},
- * {@link GameSession#validateCreatorBoard()}, {@link GameSession#playCreatorBoard(Difficulty)},
- * and {@link FileGameStorage} for puzzle import/export.
+ * supporting keyboard entry, variant and difficulty selection, live validation, `.sudoku`
+ * import/export, and one-click launch into gameplay.
  */
 public class BoardCreatorView extends StackPane {
 
@@ -59,8 +61,9 @@ public class BoardCreatorView extends StackPane {
     private final Button standardButton = new Button("Standard 9\u00D79");
     private final Button diagonalButton = new Button("Diagonal 9\u00D79");
 
-    private final VBox controlPanel = new VBox(16);
-    private final Label statusLabel = new Label("Place clues on the grid, then click Validate.");
+    private final VBox controlPanel = new VBox(14);
+    private final Label statusLabel = new Label("Place clues (mouse or keyboard 1\u20139), then Validate.");
+    private final Map<Difficulty, Button> difficultyButtons = new EnumMap<>(Difficulty.class);
     private final Button clearCellButton = new Button("Clear Cell");
     private final Button clearBoardButton = new Button("Clear Board");
     private final Button validateButton = new Button("Validate");
@@ -70,6 +73,7 @@ public class BoardCreatorView extends StackPane {
 
     private ThemeAppearanceState appearanceState;
     private VariantType activeVariant = VariantType.STANDARD;
+    private Difficulty selectedDifficulty = Difficulty.MEDIUM;
     private Runnable onBackHome;
     private Consumer<Difficulty> onPlayBoard;
 
@@ -129,6 +133,45 @@ public class BoardCreatorView extends StackPane {
     }
 
     /**
+     * Handles keyboard shortcuts (digits 1-9, erase, arrow/WASD navigation) while authoring.
+     *
+     * @param shortcut resolved keyboard action
+     * @return {@code true} if the shortcut was handled
+     */
+    public boolean handleShortcut(ShortcutAction shortcut) {
+        if (shortcut == null) {
+            return false;
+        }
+        return switch (shortcut.type()) {
+            case DIGIT -> {
+                applyCreatorDigit(shortcut.digit());
+                yield true;
+            }
+            case ERASE -> {
+                applyCreatorDigit(Cell.EMPTY_VALUE);
+                yield true;
+            }
+            case MOVE_UP -> {
+                moveSelection(-1, 0);
+                yield true;
+            }
+            case MOVE_DOWN -> {
+                moveSelection(1, 0);
+                yield true;
+            }
+            case MOVE_LEFT -> {
+                moveSelection(0, -1);
+                yield true;
+            }
+            case MOVE_RIGHT -> {
+                moveSelection(0, 1);
+                yield true;
+            }
+            default -> false;
+        };
+    }
+
+    /**
      * Resets the creator session to a fresh empty board of {@code variant}.
      *
      * @param variant target board variant
@@ -138,7 +181,7 @@ public class BoardCreatorView extends StackPane {
         session.enterBoardCreator(activeVariant);
         boardPane.setBoard(session.getBoard());
         numberPad.updateRemainingCounts(session.getBoard().getRemainingDigitCounts());
-        statusLabel.setText("Place clues on the grid, then click Validate.");
+        statusLabel.setText("Place clues (mouse or keyboard 1\u20139), then Validate.");
         playButton.setDisable(true);
         applyAppearance(appearanceState);
     }
@@ -172,6 +215,9 @@ public class BoardCreatorView extends StackPane {
         styleChip(backButton, false, palette);
         styleChip(standardButton, activeVariant == VariantType.STANDARD, palette);
         styleChip(diagonalButton, activeVariant == VariantType.DIAGONAL, palette);
+        for (Map.Entry<Difficulty, Button> entry : difficultyButtons.entrySet()) {
+            styleChip(entry.getValue(), entry.getKey() == selectedDifficulty, palette);
+        }
 
         statusLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 16px; -fx-font-weight: 700;"
             + " -fx-text-fill: " + primary + "; -fx-background-color: " + surface
@@ -212,39 +258,34 @@ public class BoardCreatorView extends StackPane {
         statusLabel.setWrapText(true);
         statusLabel.setPrefWidth(460);
 
-        numberPad.setOnNumberSelected(digit -> {
-            BoardPosition pos = boardPane.getSelectedPosition();
-            if (pos != null) {
-                session.setCreatorCell(pos.getRow(), pos.getCol(), digit);
-                boardPane.refresh();
-                numberPad.updateRemainingCounts(session.getBoard().getRemainingDigitCounts());
-                playButton.setDisable(true);
-            }
-        });
-
-        clearCellButton.setOnAction(event -> {
-            BoardPosition pos = boardPane.getSelectedPosition();
-            if (pos != null) {
-                session.setCreatorCell(pos.getRow(), pos.getCol(), Cell.EMPTY_VALUE);
-                boardPane.refresh();
-                numberPad.updateRemainingCounts(session.getBoard().getRemainingDigitCounts());
-                playButton.setDisable(true);
-            }
-        });
+        numberPad.setOnNumberSelected(this::applyCreatorDigit);
+        clearCellButton.setOnAction(event -> applyCreatorDigit(Cell.EMPTY_VALUE));
         clearBoardButton.setOnAction(event -> resetCreator(activeVariant));
         validateButton.setOnAction(event -> runValidation());
         importButton.setOnAction(event -> importBoard());
         exportButton.setOnAction(event -> exportBoard());
 
+        HBox difficultyRow = new HBox(10);
+        difficultyRow.setAlignment(Pos.CENTER_LEFT);
+        for (Difficulty difficulty : Difficulty.values()) {
+            Button btn = new Button(difficulty.getDisplayName());
+            btn.setOnAction(event -> {
+                selectedDifficulty = difficulty;
+                applyAppearance(appearanceState);
+            });
+            difficultyButtons.put(difficulty, btn);
+            difficultyRow.getChildren().add(btn);
+        }
+
         playButton.setPrefWidth(410);
-        playButton.setMinHeight(64);
+        playButton.setMinHeight(60);
         playButton.setDisable(true);
         playButton.setOnAction(event -> {
             BoardValidationResult result = session.validateCreatorBoard();
             if (result.isSolvable() && result.getConflictingPositions().isEmpty()) {
-                session.playCreatorBoard(Difficulty.MEDIUM);
+                session.playCreatorBoard(selectedDifficulty);
                 if (onPlayBoard != null) {
-                    onPlayBoard.accept(Difficulty.MEDIUM);
+                    onPlayBoard.accept(selectedDifficulty);
                 }
             } else {
                 statusLabel.setText(result.getMessage());
@@ -257,8 +298,27 @@ public class BoardCreatorView extends StackPane {
         row2.setAlignment(Pos.CENTER_LEFT);
 
         controlPanel.setAlignment(Pos.TOP_LEFT);
-        controlPanel.getChildren().addAll(statusLabel, row1, row2, numberPad, playButton);
-        place(controlPanel, 860, 160, 480, 760);
+        controlPanel.getChildren().addAll(
+            statusLabel, row1, row2, difficultyRow, numberPad, playButton);
+        place(controlPanel, 860, 140, 480, 810);
+    }
+
+    private void applyCreatorDigit(int digit) {
+        BoardPosition pos = boardPane.getSelectedPosition();
+        if (pos == null) {
+            return;
+        }
+        session.setCreatorCell(pos.getRow(), pos.getCol(), digit);
+        boardPane.refresh();
+        numberPad.updateRemainingCounts(session.getBoard().getRemainingDigitCounts());
+        playButton.setDisable(true);
+    }
+
+    private void moveSelection(int dRow, int dCol) {
+        BoardPosition current = boardPane.getSelectedPosition();
+        int row = current == null ? 0 : Math.max(0, Math.min(8, current.getRow() + dRow));
+        int col = current == null ? 0 : Math.max(0, Math.min(8, current.getCol() + dCol));
+        boardPane.selectCell(row, col);
     }
 
     private void runValidation() {
@@ -323,8 +383,8 @@ public class BoardCreatorView extends StackPane {
             : palette.getColor(ThemeColorRole.CELL_PEER_HIGHLIGHT);
         String text = active ? "#FFFFFF" : palette.getColor(ThemeColorRole.TEXT_PRIMARY);
         button.setStyle("-fx-background-color: " + fill + "; -fx-text-fill: " + text
-            + "; -fx-font-family: 'Manrope'; -fx-font-size: 16px; -fx-font-weight: 700;"
-            + " -fx-background-radius: 999; -fx-padding: 10 18; -fx-cursor: hand;");
+            + "; -fx-font-family: 'Manrope'; -fx-font-size: 15px; -fx-font-weight: 700;"
+            + " -fx-background-radius: 999; -fx-padding: 8 16; -fx-cursor: hand;");
     }
 
     private void place(Region node, double x, double y, double width, double height) {

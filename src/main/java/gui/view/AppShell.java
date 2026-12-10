@@ -10,6 +10,7 @@ import gui.component.ToolbarPane;
 import gui.controller.KeyboardShortcutHandler;
 import gui.controller.KeyboardShortcutHandler.ShortcutAction;
 import gui.theme.ThemeAppearanceState;
+import gui.theme.ThemePreferencesStore;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,6 +19,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import javafx.application.Platform;
+import javafx.concurrent.Task;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
 import logic.board.AbstractSudokuBoard;
@@ -32,14 +34,16 @@ import logic.game.InputMode;
 import logic.persistence.FileGameStorage;
 import logic.persistence.GameSnapshot;
 import logic.persistence.StorageException;
+import logic.solver.GeneratedPuzzle;
 import logic.solver.HintStep;
+import logic.solver.PuzzleGenerator;
 import logic.theme.ThemeManager;
 
 /**
  * Coordinates navigation across {@link HomeView}, {@link SudokuPlayView}, and
- * {@link BoardCreatorView}, synchronizing {@link ThemeManager}, {@link ThemeAppearanceState},
- * {@link SoundManager}, {@link FileGameStorage} autosave/resume, {@link GameStateListener}
- * callbacks on the JavaFX thread, and {@link KeyboardShortcutHandler}.
+ * {@link BoardCreatorView}, synchronizing {@link ThemeManager}, {@link ThemePreferencesStore},
+ * {@link SoundManager}, background puzzle generation, {@link FileGameStorage} autosave/resume,
+ * {@link GameStateListener} callbacks on the JavaFX thread, and {@link KeyboardShortcutHandler}.
  */
 public class AppShell extends StackPane implements GameStateListener {
 
@@ -47,6 +51,8 @@ public class AppShell extends StackPane implements GameStateListener {
     private final GameSession session;
     private final FileGameStorage storage;
     private final Path autosavePath;
+    private final ThemePreferencesStore themeStore;
+    private final PuzzleGenerator puzzleGenerator = new PuzzleGenerator();
     private final SoundManager soundManager = new SoundManager();
     private final UnitCompletionTracker completionTracker = new UnitCompletionTracker();
     private final HomeView homeView;
@@ -56,12 +62,13 @@ public class AppShell extends StackPane implements GameStateListener {
     private ThemeAppearanceState appearanceState;
     private VariantType activeVariant = VariantType.STANDARD;
     private Difficulty activeDifficulty = Difficulty.EASY;
+    private boolean generatingPuzzle;
 
     /**
-     * Creates a new {@code AppShell} using the default {@code ~/.sudoku-studio/autosave.sudoku} path.
+     * Creates a new {@code AppShell} using default autosave and theme preference paths.
      */
     public AppShell() {
-        this(defaultAutosavePath());
+        this(defaultAutosavePath(), new ThemePreferencesStore());
     }
 
     /**
@@ -70,11 +77,22 @@ public class AppShell extends StackPane implements GameStateListener {
      * @param autosavePath file path used for automatic session persistence
      */
     public AppShell(Path autosavePath) {
+        this(autosavePath, new ThemePreferencesStore());
+    }
+
+    /**
+     * Creates a new {@code AppShell} with explicit autosave and theme preference stores.
+     *
+     * @param autosavePath file path used for automatic session persistence
+     * @param themeStore   store used to load and save theme mode and custom colors
+     */
+    public AppShell(Path autosavePath, ThemePreferencesStore themeStore) {
         this.themeManager = new ThemeManager();
         this.session = new GameSession();
         this.storage = new FileGameStorage();
         this.autosavePath = Objects.requireNonNull(autosavePath, "autosavePath must not be null");
-        this.appearanceState = ThemeAppearanceState.defaultLight();
+        this.themeStore = Objects.requireNonNull(themeStore, "themeStore must not be null");
+        this.appearanceState = this.themeStore.loadOrDefault();
 
         this.themeManager.applyPalette(appearanceState.getPalette());
         this.session.configureAutosave(storage, this.autosavePath);
@@ -180,18 +198,45 @@ public class AppShell extends StackPane implements GameStateListener {
     }
 
     /**
-     * Starts a fresh puzzle of the requested {@code variant} and {@code difficulty} and navigates
-     * to {@link SudokuPlayView}.
+     * Generates a fresh puzzle of {@code variant} and {@code difficulty} on a background thread
+     * so the JavaFX UI never freezes, then launches {@link SudokuPlayView}.
      *
      * @param variant    board variant ({@code STANDARD} or {@code DIAGONAL})
      * @param difficulty puzzle difficulty
      */
     public void startNewGame(VariantType variant, Difficulty difficulty) {
+        if (generatingPuzzle) {
+            return;
+        }
+        this.generatingPuzzle = true;
         this.activeVariant = variant;
         this.activeDifficulty = difficulty;
         homeView.setThemePopupOpen(false);
-        session.startNewGame(variant, difficulty);
-        enterActivePlayView();
+        homeView.setGenerating(true);
+
+        Task<GeneratedPuzzle> generationTask = new Task<>() {
+            @Override
+            protected GeneratedPuzzle call() {
+                return puzzleGenerator.generate(variant, difficulty);
+            }
+        };
+        generationTask.setOnSucceeded(event -> {
+            generatingPuzzle = false;
+            homeView.setGenerating(false);
+            GeneratedPuzzle generated = generationTask.getValue();
+            session.startGameFromPuzzle(generated.getPuzzleBoard(), difficulty);
+            enterActivePlayView();
+        });
+        generationTask.setOnFailed(event -> {
+            generatingPuzzle = false;
+            homeView.setGenerating(false);
+            session.startNewGame(variant, difficulty);
+            enterActivePlayView();
+        });
+
+        Thread worker = new Thread(generationTask, "sudoku-puzzle-generator");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     /**
@@ -254,13 +299,15 @@ public class AppShell extends StackPane implements GameStateListener {
     }
 
     /**
-     * Applies a new {@link ThemeAppearanceState} to {@link ThemeManager} and all screens.
+     * Applies and persists a new {@link ThemeAppearanceState} across {@link ThemeManager}
+     * and all views.
      *
      * @param nextState updated appearance state
      */
     public void applyAppearance(ThemeAppearanceState nextState) {
         this.appearanceState = nextState;
         themeManager.applyPalette(nextState.getPalette());
+        themeStore.saveQuietly(nextState);
         homeView.applyAppearance(nextState);
         if (playView != null) {
             playView.applyAppearance(nextState);
@@ -284,7 +331,7 @@ public class AppShell extends StackPane implements GameStateListener {
     @Override
     public void onBoardChanged(AbstractSudokuBoard board) {
         Platform.runLater(() -> {
-            if ((playView != null) && (getChildren().contains(playView))) {
+            if ((playView != null) && getChildren().contains(playView)) {
                 playView.refresh(session);
             }
         });
@@ -296,7 +343,7 @@ public class AppShell extends StackPane implements GameStateListener {
             clearAutosaveFile();
         }
         Platform.runLater(() -> {
-            if ((playView != null) && (getChildren().contains(playView))) {
+            if ((playView != null) && getChildren().contains(playView)) {
                 playView.syncOverlayForSession(session);
             }
             homeView.setSavedGameAvailable(hasResumableAutosave());
@@ -306,7 +353,7 @@ public class AppShell extends StackPane implements GameStateListener {
     @Override
     public void onMistakeCountChanged(int mistakes, int maxMistakes) {
         Platform.runLater(() -> {
-            if ((playView != null) && (getChildren().contains(playView))) {
+            if ((playView != null) && getChildren().contains(playView)) {
                 playView.refresh(session);
             }
         });
@@ -345,6 +392,8 @@ public class AppShell extends StackPane implements GameStateListener {
         SudokuPlayView view = new SudokuPlayView(session, appearanceState);
         view.setOnAppearanceChanged(this::applyAppearance);
         view.getStatusBar().setOnBackHome(this::showHome);
+        view.getStatusBar().setOnRedo(() ->
+            handleToolbarAction(view, ToolbarPane.Action.REDO, () -> togglePause(view)));
         view.getStatusBar().setOnMuteToggle(() -> toggleMute(view));
         view.getStatusBar().setMuted(soundManager.isMuted());
         view.getStatusBar().setOnThemeToggle(() ->
@@ -354,6 +403,19 @@ public class AppShell extends StackPane implements GameStateListener {
         view.getToolbar().setOnModeChanged(mode -> {
             session.setInputMode(mode);
             soundManager.play(SoundEffect.CLICK);
+        });
+        view.getToolbar().setOnImmediateErase(() -> {
+            if (session.getStatus() == GameStatus.PLAYING) {
+                eraseSelectedCell(view);
+            }
+        });
+
+        view.getHintBanner().setOnApplyHint(() ->
+            handleToolbarAction(view, ToolbarPane.Action.APPLY_HINT, () -> togglePause(view)));
+        view.getHintBanner().setOnDismiss(() -> {
+            view.getHintBanner().clearHint();
+            view.showHintBanner(false);
+            view.getBoardPane().setHintPositions(Set.of());
         });
 
         Runnable pauseToggle = () -> togglePause(view);
@@ -376,17 +438,24 @@ public class AppShell extends StackPane implements GameStateListener {
     }
 
     private void handleSceneKeyPressed(KeyEvent event) {
-        if ((playView == null) || !getChildren().contains(playView)) {
-            return;
-        }
-        if (playView.isThemePopupOpen()) {
-            return;
-        }
         Optional<ShortcutAction> resolved = KeyboardShortcutHandler.resolve(event);
         if (resolved.isEmpty()) {
             return;
         }
         ShortcutAction shortcut = resolved.get();
+
+        if ((creatorView != null) && getChildren().contains(creatorView)) {
+            if (creatorView.handleShortcut(shortcut)) {
+                soundManager.play(SoundEffect.CLICK);
+                event.consume();
+            }
+            return;
+        }
+
+        if ((playView == null) || !getChildren().contains(playView) || playView.isThemePopupOpen()) {
+            return;
+        }
+
         switch (shortcut.type()) {
             case TOGGLE_PAUSE -> {
                 if ((session.getStatus() == GameStatus.PLAYING)

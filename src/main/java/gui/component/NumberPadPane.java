@@ -1,5 +1,5 @@
 /*
- * 3x3 digit input pad supporting circular Normal buttons and lettuce CP buttons.
+ * 3x3 digit input pad supporting circular Normal buttons, lettuce CP buttons, and remaining badges.
  */
 package gui.component;
 
@@ -8,6 +8,8 @@ import gui.theme.UiTheme;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.IntConsumer;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.ColumnConstraints;
@@ -21,22 +23,26 @@ import logic.theme.ThemeListener;
 import logic.theme.ThemePalette;
 
 /**
- * Digit buttons with remaining counts available to accessibility tools.
+ * Digit buttons with visible remaining-count badges and completed-digit dimming.
  * Use on the JavaFX Application Thread.
  */
 public class NumberPadPane extends GridPane implements ThemeListener {
     private static final int DIGITS = 9;
     private static final int SIDE = 3;
     private static final double GAP = 23.6;
+
     private final Button[] buttons = new Button[DIGITS];
     private final Label[] numbers = new Label[DIGITS];
+    private final Label[] countBadges = new Label[DIGITS];
+    private final int[] remainingCounts = new int[DIGITS];
+    private boolean countsInitialized;
     private ThemePalette palette;
     private UiTheme theme = UiTheme.NORMAL;
     private IntConsumer onNumberSelected;
     private int selectedDigit;
 
     /**
-     * Creates the nine buttons. Counts are unknown until supplied by the board.
+     * Creates the nine buttons. Counts are hidden until supplied by the board.
      *
      * @param initialPalette initial theme
      * @throws IllegalArgumentException if the palette is null
@@ -55,6 +61,7 @@ public class NumberPadPane extends GridPane implements ThemeListener {
             getRowConstraints().add(row);
         }
         for (int digit = 1; digit <= DIGITS; digit++) {
+            remainingCounts[digit - 1] = -1;
             createButton(digit);
         }
         onThemeChanged(initialPalette);
@@ -70,8 +77,9 @@ public class NumberPadPane extends GridPane implements ThemeListener {
     }
 
     /**
-     * Updates accessible counts from {@code board.getRemainingDigitCounts()}; missing entries use a dash.
-     * Counts do not disable buttons, so the controller can allow corrections/notes.
+     * Updates visible and accessible remaining counts from {@code board.getRemainingDigitCounts()}.
+     * Counts dim completed digits ({@code 0} remaining) without disabling clicks so corrections stay
+     * possible.
      *
      * @param remaining digit-to-count map
      * @throws IllegalArgumentException if the map is null or a supplied count is negative
@@ -86,11 +94,15 @@ public class NumberPadPane extends GridPane implements ThemeListener {
                 throw new IllegalArgumentException("Remaining count must be non-negative");
             }
         }
+        countsInitialized = true;
         for (int digit = 1; digit <= DIGITS; digit++) {
             Integer count = remaining.get(digit);
-            buttons[digit - 1].setAccessibleText("Digit " + digit + ", Remaining: "
+            int idx = digit - 1;
+            remainingCounts[idx] = (count == null) ? -1 : count;
+            buttons[idx].setAccessibleText("Digit " + digit + ", Remaining: "
                 + (count == null ? "\u2014" : count));
         }
+        applyStyles();
     }
 
     /**
@@ -144,6 +156,9 @@ public class NumberPadPane extends GridPane implements ThemeListener {
     private void createButton(int digit) {
         int index = digit - 1;
         numbers[index] = new Label(Integer.toString(digit));
+        countBadges[index] = new Label();
+        countBadges[index].setMouseTransparent(true);
+
         Button button = new Button();
         button.getStyleClass().add("number-button");
         button.setAccessibleText("Digit " + digit);
@@ -163,10 +178,17 @@ public class NumberPadPane extends GridPane implements ThemeListener {
         setHgap(theme == UiTheme.CP ? 19.218 : 23.6);
         setVgap(theme == UiTheme.CP ? 14.127 : 23.6);
         String normalCircleBg = palette.getColor(ThemeColorRole.CELL_SELECTED);
+        String badgeBg = palette.getColor(ThemeColorRole.SURFACE);
+        String badgeText = palette.getColor(ThemeColorRole.TEXT_SECONDARY);
+        String badgeBorder = palette.getColor(ThemeColorRole.GRID_LINE);
+
         for (int index = 0; index < DIGITS; index++) {
             Button button = buttons[index];
             boolean cp = theme == UiTheme.CP;
             boolean selected = selectedDigit == (index + 1);
+            int remaining = remainingCounts[index];
+            boolean completed = countsInitialized && (remaining == 0);
+
             double width = cp ? 126.522 : 114.0;
             double height = cp ? 139.333 : 114.0;
             StackPane face = new StackPane();
@@ -175,6 +197,23 @@ public class NumberPadPane extends GridPane implements ThemeListener {
             }
             numbers[index].setTranslateY(cp ? 4.0 : 0.0);
             face.getChildren().add(numbers[index]);
+
+            Label badge = countBadges[index];
+            if (countsInitialized && (remaining >= 0)) {
+                badge.setText(Integer.toString(remaining));
+                badge.setVisible(true);
+                badge.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 13px;"
+                    + " -fx-font-weight: 800; -fx-text-fill: " + badgeText
+                    + "; -fx-background-color: " + badgeBg + "; -fx-border-color: " + badgeBorder
+                    + "; -fx-border-width: 1; -fx-background-radius: 999; -fx-border-radius: 999;"
+                    + " -fx-padding: 1 7;");
+                StackPane.setAlignment(badge, Pos.BOTTOM_RIGHT);
+                StackPane.setMargin(badge, new Insets(0, cp ? 10 : 4, cp ? 12 : 4, 0));
+                face.getChildren().add(badge);
+            } else {
+                badge.setVisible(false);
+            }
+
             face.setPrefSize(width, height);
             face.setMouseTransparent(true);
 
@@ -191,6 +230,7 @@ public class NumberPadPane extends GridPane implements ThemeListener {
             StackPane graphic = new StackPane(face);
             graphic.setMouseTransparent(true);
             button.setGraphic(graphic);
+            button.setOpacity(completed ? 0.45 : 1.0);
             button.setMinSize(width, height);
             button.setPrefSize(width, height);
             button.setMaxSize(width, height);

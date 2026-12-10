@@ -6,6 +6,8 @@ package gui.component;
 import gui.theme.ThemeAppearanceState;
 import gui.theme.UiStyles;
 import gui.theme.UiTheme;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
@@ -78,6 +80,7 @@ public class GameOverlayPane extends StackPane {
     private final Button newGameButton = new Button("New Game");
     private final Button retryButton = new Button("Retry \u21BB");
     private final Button homeButton = new Button("Home \u2302");
+    private final List<Animation> activeAnimations = new ArrayList<>();
 
     private OverlayKind activeKind;
     private ThemeAppearanceState appearanceState = ThemeAppearanceState.defaultLight();
@@ -177,9 +180,10 @@ public class GameOverlayPane extends StackPane {
     }
 
     /**
-     * Hides the modal overlay and clears transient animations.
+     * Hides the modal overlay and stops all transient animations.
      */
     public void hideOverlay() {
+        stopActiveAnimations();
         activeKind = null;
         decorationLayer.getChildren().clear();
         setVisible(false);
@@ -405,6 +409,7 @@ public class GameOverlayPane extends StackPane {
     }
 
     private void rebuildDecorations() {
+        stopActiveAnimations();
         decorationLayer.getChildren().clear();
         boolean cp = appearanceState.getUiTheme() == UiTheme.CP;
         Color accent = Color.web(appearanceState.getPalette().getColor(ThemeColorRole.ACCENT));
@@ -475,7 +480,9 @@ public class GameOverlayPane extends StackPane {
         scale.setToX(1.0);
         scale.setToY(1.0);
 
-        new ParallelTransition(fade, scale).play();
+        ParallelTransition entrance = new ParallelTransition(fade, scale);
+        activeAnimations.add(entrance);
+        entrance.play();
     }
 
     private void pulseLoop(Node node, Duration delay) {
@@ -487,6 +494,7 @@ public class GameOverlayPane extends StackPane {
         pulse.setToY(1.12);
         pulse.setAutoReverse(true);
         pulse.setCycleCount(Animation.INDEFINITE);
+        activeAnimations.add(pulse);
         pulse.play();
     }
 
@@ -496,6 +504,14 @@ public class GameOverlayPane extends StackPane {
         bob.setToY(deltaY);
         bob.setAutoReverse(true);
         bob.setCycleCount(Animation.INDEFINITE);
+        activeAnimations.add(bob);
         bob.play();
+    }
+
+    private void stopActiveAnimations() {
+        for (Animation animation : activeAnimations) {
+            animation.stop();
+        }
+        activeAnimations.clear();
     }
 }

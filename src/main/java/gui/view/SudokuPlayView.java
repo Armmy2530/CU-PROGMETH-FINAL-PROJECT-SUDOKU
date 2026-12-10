@@ -314,6 +314,7 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         board.refresh();
         numberPad.updateRemainingCounts(session.getBoard().getRemainingDigitCounts());
         statusBar.render(session);
+        statusBar.setRedoEnabled(session.canRedo());
         toolbar.setInputMode(session.getInputMode());
         toolbar.setActionEnabled(ToolbarPane.Action.UNDO, session.canUndo());
         toolbar.setActionEnabled(ToolbarPane.Action.REDO, session.canRedo());
