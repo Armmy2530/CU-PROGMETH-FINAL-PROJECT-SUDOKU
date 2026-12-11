@@ -17,8 +17,8 @@ Tracked directly against [`docs/references/ProjectScoringSheet_2025.pdf`](refere
 | 9 | Overall Design & Architecture Explanation | 5 | Both | Phase 0–6 | [x] `ARCHITECTURE.md` + `ADR-0001`–`0009` + 5 UML `.puml` |
 | 10 | Coding Style (Naming, Conventions, Checklist) | 3 | Both | Phase 0–6 | [x] Checkstyle & Javadoc 0 errors/warnings |
 | 6b | Exported JAR Runs from Brand-New Folder | 5 | Both | Phase 0, 6 | [x] Verified `sudoku-studio-1-with-sources.jar` in empty folder |
-| 7b | Report (Manual + Javadoc Link + Full UML) | 10 | Both | Phase 6 | [ ] Export UML PNGs, host Javadoc, export PDF |
-| 8b | GitHub Submission (Code, JAR, Report, UML on time) | 5 | Both | Phase 6 | [~] Merge PR stack & push final JAR + Report + PNGs |
+| 7b | Report (Manual + Javadoc Link + Full UML) | 10 | Both | Phase 6 | [x] `docs/REPORT.md` + `docs/report/CP_Sudoku_Studio_Report.pdf` + GitHub Pages Javadoc + UML PNGs |
+| 8b | GitHub Submission (Code, JAR, Report, UML on time) | 5 | Both | Phase 6 | [x] Code, CI/CD Releases JARs, Report PDF & IntelliJ UML PNGs |
 | 9b | Video Presentation (<= 10 min) | Penalty | Both | Phase 6 | [ ] Record <= 10-minute presentation |
 | **Total** | | **70** | | | |
 
@@ -27,7 +27,7 @@ Tracked directly against [`docs/references/ProjectScoringSheet_2025.pdf`](refere
 ## Detailed Verification Items
 
 ### 1. Working Program Demonstration (10 pts — 10 if 0 bugs, 8 if <=3 bugs, 5 if >3 bugs)
-- [x] Start new Standard (9×9) and Diagonal (9×9) games at Easy / Medium / Hard / Evil difficulty (async background generation).
+- [x] Start new Standard (9×9) and Diagonal (9×9) games at Easy / Medium / Hard difficulty (async background generation).
 - [x] Pen (value entry), Pencil Marks (Notes), Immediate Erase, Undo, Redo all work seamlessly.
 - [x] Mistake counter, elapsed timer + Pause menu (Resume / Restart / Home), and visible remaining digit counts update accurately.
 - [x] Step-by-step Hint system highlights target cells, explains the technique used, and provides one-click **Apply Hint**.
@@ -74,14 +74,14 @@ Tracked directly against [`docs/references/ProjectScoringSheet_2025.pdf`](refere
 - [x] Verified all bundled fonts, PNG images, and WAV audio load cleanly via `ClassLoader`.
 
 ### 7b. Report, UML & Javadoc (10 pts — Must submit BEFORE presentation!)
-- [ ] Complete User Manual (with screenshots) covering every feature.
-- [ ] **Javadoc link placed directly after the User Manual** in the report (hosted e.g. via GitHub Pages).
-- [ ] Render `docs/uml/*.puml` into `.png` images and embed in report.
-- [ ] Export and submit Report PDF before the presentation deadline.
+- [x] Complete User Manual (with screenshots) covering every feature (`docs/REPORT.md`).
+- [x] **Javadoc link placed directly after the User Manual** in the report (`https://armmy2530.github.io/CU-PROGMETH-FINAL-PROJECT-SUDOKU/`).
+- [x] Exported IntelliJ UML diagrams (`docs/uml/*.png`) embedded in report.
+- [x] Compiled A4 Report PDF (`docs/report/CP_Sudoku_Studio_Report.pdf`) via `md-typ-pdf` (fill in Student IDs before final submission).
 
 ### 8b. GitHub Deliverables (5 pts — Must push on time!)
-- [ ] Merge feature PR stack into `main`.
-- [ ] Commit final runnable JAR (`sudoku-studio-1-with-sources.jar`), Report PDF, and rendered UML PNGs.
+- [x] Merged feature PRs into `main` and published runnable OS JARs + `with-sources.jar` on GitHub Releases (`v1.0.0`).
+- [x] Committed Report Markdown/PDF and rendered IntelliJ UML PNGs.
 
 ### 9b. Presentation Video (Penalty Check)
 - [ ] Total duration **<= 10:00 minutes** (overtime deducts proportionally; missing caps score at 20/70).
