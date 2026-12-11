@@ -1,155 +1,969 @@
-@startuml gui
-skinparam classAttributeIconSize 0
-skinparam linetype ortho
-title Sudoku Studio — GUI, Theme, Audio & Controller Layer
-
-package "application" {
-    class Main {
-        +start(Stage) : void
-        +stop() : void
-        +{static} main(String[]) : void
-    }
+@startuml
+class gui.controller.KeyboardShortcutHandler {
+- <<Create>> KeyboardShortcutHandler()
++ {static} Optional<ShortcutAction> resolve(KeyEvent)
++ {static} Optional<ShortcutAction> resolve(KeyCode,boolean,boolean)
+- {static} int mapDigit(KeyCode)
 }
 
-package "gui.theme" {
-    enum UiTheme {
-        NORMAL
-        CP
-    }
-
-    enum ThemeModeOption {
-        LIGHT
-        DARK
-        CP_CHULA
-        CUSTOM
-        +getDisplayName() : String
-        +getUiTheme() : UiTheme
-    }
-
-    class ThemeAppearanceState {
-        +getMode() : ThemeModeOption
-        +getUiTheme() : UiTheme
-        +getPalette() : ThemePalette
-        +withMode(ThemeModeOption) : ThemeAppearanceState
-        +withCustomColors(String, String, String) : ThemeAppearanceState
-    }
-
-    class UiStyles {
-        +{static} loadFonts() : void
-        +{static} palette(UiTheme) : ThemePalette
-        +{static} darkPalette() : ThemePalette
-        +{static} customPalette(String, String, String) : ThemePalette
-    }
-
-    class ThemePreferencesStore {
-        +loadOrDefault() : ThemeAppearanceState
-        +saveQuietly(ThemeAppearanceState) : void
-    }
+enum gui.controller.ActionType {
++  DIGIT
++  ERASE
++  MOVE_UP
++  MOVE_DOWN
++  MOVE_LEFT
++  MOVE_RIGHT
++  TOGGLE_NOTE_MODE
++  UNDO
++  REDO
++  HINT
++  APPLY_HINT
++  TOGGLE_PAUSE
++  TOGGLE_MUTE
 }
 
-package "gui.audio" {
-    enum SoundEffect {
-        CLICK
-        PENCIL
-        ERASE
-        MISTAKE
-        HINT
-        UNIT_COMPLETE
-        WIN
-        LOSE
-    }
-
-    class SoundManager {
-        +play(SoundEffect) : void
-        +toggleMuted() : boolean
-        +isMuted() : boolean
-    }
+class gui.controller.KeyboardShortcutHandler$ShortcutAction {
+- ActionType type
+- int digit
++ <<Create>> ShortcutAction(ActionType,int)
++ ActionType type()
++ int digit()
 }
 
-package "gui.animation" {
-    class UnitCompletionTracker {
-        +reset(AbstractSudokuBoard) : void
-        +detectNewlyCompleted(AbstractSudokuBoard) : List<ConstraintGroup>
-    }
+
+class gui.theme.UiStyles {
++ {static} double DESIGN_WIDTH
++ {static} double DESIGN_HEIGHT
++ {static} String DEFAULT_CUSTOM_THEME_HEX
++ {static} String DEFAULT_CUSTOM_BACKGROUND_HEX
++ {static} String DEFAULT_CUSTOM_BOARD_HEX
++ {static} String HEADER_FONT
+- {static} double LUMINANCE_DARK_THRESHOLD
+- {static} Map<String,Image> IMAGE_CACHE
+- {static} boolean fontsLoaded
+- <<Create>> UiStyles()
++ {static} void loadFonts()
++ {static} ImageView image(String,double,double)
++ {static} Optional<ImageView> optionalImage(String,double,double)
++ {static} void applyCoverViewport(ImageView,Image,double,double)
++ {static} WritableImage captureHalfResSnapshot(Node,double,double)
++ {static} Dimension2D computeFittedContentSize()
++ {static} ThemePalette palette(UiTheme)
++ {static} ThemePalette darkPalette()
++ {static} ThemePalette customPalette(String,String,String)
++ {static} ThemePalette paletteFor(ThemeModeOption,String,String,String)
++ {static} String outerDividerColor(ThemePalette)
++ {static} String outerBorderColor(ThemePalette)
++ {static} String outerControlFill(ThemePalette)
++ {static} String outerNumberPadFill(ThemePalette)
++ {static} String toHex(Color)
++ {static} boolean isDarkHex(String)
++ {static} boolean isDarkColor(Color)
 }
 
-package "gui.controller" {
-    class KeyboardShortcutHandler {
-        +{static} resolve(KeyEvent) : Optional<ShortcutAction>
-        +{static} resolve(KeyCode, boolean, boolean) : Optional<ShortcutAction>
-    }
+
+class application.DemoShowcase {
+- {static} double CAPTURE_WIDTH
+- {static} double CAPTURE_HEIGHT
+- {static} double CHEAT_PANEL_WIDTH
+- {static} double CHEAT_PANEL_HEIGHT
+- {static} int[][] SAMPLE_STANDARD
+- {static} int[][] SAMPLE_DIAGONAL
+- AppShell shell
+- Stage cheatStage
++ <<Create>> DemoShowcase()
++ void start(Stage)
++ void stop()
++ {static} void main(String[])
+- void openPresenterCheatWindow(Stage)
+- VBox buildPresenterPanel()
+- VBox section(String,Button)
+- Button chip(String,Runnable)
+- void switchMode(ThemeModeOption)
+- void startSampleStandard()
+- void startSampleDiagonal()
+- void ensurePlayActive()
+- void cheatCompleteFirstRow()
+- void cheatFillToOneCellLeft()
+- void cheatShowHint()
+- void cheatPause()
+- void cheatWinOverlay()
+- void cheatLoseOverlay()
+- void openDemoCreator()
+- String findCaptureDirArg()
+- void runAutomatedCapture(Stage,Path)
+- void addAnimationBurst(List<CaptureStep>,Path,int[],int,long,int,String)
+- void runStepChain(List<CaptureStep>,int)
+- {static} void saveNodePng(Node,Path)
 }
 
-package "gui.view" {
-    class AppShell {
-        +startNewGame(VariantType, Difficulty) : void
-        +continueSavedGame() : void
-        +openBoardCreator() : void
-        +showHome() : void
-        +applyAppearance(ThemeAppearanceState) : void
-    }
 
-    class HomeView {
-        +applyAppearance(ThemeAppearanceState) : void
-        +setSavedGameAvailable(boolean) : void
-    }
-
-    class SudokuPlayView {
-        +applyAppearance(ThemeAppearanceState) : void
-        +celebrateCompletedUnits(List<ConstraintGroup>) : void
-        +syncOverlayForSession(GameSession) : void
-    }
-
-    class BoardCreatorView {
-        +resetCreator(VariantType) : void
-        +applyAppearance(ThemeAppearanceState) : void
-    }
+class application.DemoShowcase$CaptureStep {
+- long delayMs
+- Runnable action
+- <<Create>> CaptureStep(long,Runnable)
++ long delayMs()
++ Runnable action()
 }
 
-package "gui.component" {
-    class BoardGridPane
-    class CellPane
-    class BoardPresentationPane
-    class NumberPadPane
-    class ToolbarPane
-    class StatusBarPane
-    class HintBannerPane
-    class ThemePopupPane
-    class GameOverlayPane
-    class BoardCelebrationOverlay
-    class HowToPlayOverlay
-    class CpArtwork
+
+class gui.component.GameOverlayPane {
+- {static} double DESIGN_WIDTH
+- {static} double DESIGN_HEIGHT
+- Region backdrop
+- StackPane stageCanvas
+- Scale stageScale
+- Rectangle rootClip
+- Pane decorationLayer
+- Pane foregroundLayer
+- VBox card
+- HBox titleRow
+- Label titleLabel
+- Label subtitleLabel
+- VBox statsCard
+- Label timeCaption
+- Label timeValue
+- Region divider
+- Label modeCaption
+- Label modeValue
+- VBox buttonStack
+- Button resumeButton
+- Button restartButton
+- Button newGameButton
+- Button retryButton
+- Button homeButton
+- List<Animation> activeAnimations
+- OverlayKind activeKind
+- ThemeAppearanceState appearanceState
+- Runnable onResume
+- Runnable onRestart
+- Runnable onNewGame
+- Runnable onHome
++ <<Create>> GameOverlayPane()
+- void fitStage()
++ void setOnResume(Runnable)
++ void setOnRestart(Runnable)
++ void setOnNewGame(Runnable)
++ void setOnHome(Runnable)
++ void showOverlay(OverlayKind,long,Difficulty,VariantType,ThemeAppearanceState)
++ void hideOverlay()
++ void applyAppearance(ThemeAppearanceState)
++ OverlayKind getActiveKind()
+- void buildCard()
+- void configurePillButton(Button,Runnable)
+- void configureContentForKind()
+- Node createGloomyLines()
+- {static} Node createHomeIcon()
+- {static} Node createRetryIcon()
+- void applyStyles()
+- void stylePill(Button,String)
+- void rebuildDecorations()
+- void spawnFallingLettuceConfetti()
+- void spawnRainStreaks()
+- void spawnSunsetOceanWaves()
+- Node buildCpLoseQuoteBlock()
+- Label styledQuoteLine(String,int,String)
+- void playEntranceAnimation()
+- {static} void cacheNode(Node,CacheHint)
+- void swayAndBobLoop(Node,double,double,double)
+- void pulseLoop(Node,Duration)
+- void bobLoop(Node,double)
+- void stopActiveAnimations()
 }
 
-Main --> AppShell
-AppShell --> HomeView
-AppShell --> SudokuPlayView
-AppShell --> BoardCreatorView
-AppShell --> SoundManager
-AppShell --> UnitCompletionTracker
-AppShell ..> KeyboardShortcutHandler
 
-HomeView --> ThemePopupPane
-HomeView --> HowToPlayOverlay
-HomeView ..> CpArtwork
+enum gui.component.OverlayKind {
++  PAUSED
++  WON
++  LOST
+}
 
-SudokuPlayView --> BoardPresentationPane
-SudokuPlayView --> NumberPadPane
-SudokuPlayView --> ToolbarPane
-SudokuPlayView --> StatusBarPane
-SudokuPlayView --> HintBannerPane
-SudokuPlayView --> GameOverlayPane
-SudokuPlayView --> BoardCelebrationOverlay
-SudokuPlayView --> ThemePopupPane
+class gui.view.SudokuPlayView {
+- {static} double DESIGN_WIDTH
+- {static} double DESIGN_HEIGHT
+- {static} double HEADER_HEIGHT
+- {static} double HEADER_DIVIDER_THICKNESS
+- {static} double HALF_RES_BLUR_RADIUS
+- StackPane liveContentStack
+- Pane playContentLayer
+- Pane themeOverlayLayer
+- Pane headerDividerLayer
+- Region headerDivider
+- ImageView blurredBackdropView
+- Rectangle rootClip
+- Rectangle blurredBackdropClip
+- PauseTransition resizeBlurDebounce
+- Scale contentScale
+- Scale overlayScale
+- ImageView background
+- ImageView customBackground
+- Region veil
+- BoardGridPane board
+- BoardPresentationPane presentation
+- NumberPadPane numberPad
+- ToolbarPane toolbar
+- StatusBarPane statusBar
+- HintBannerPane hintBanner
+- BoardCelebrationOverlay celebrationOverlay
+- GameOverlayPane gameOverlay
+- Region themeBackdrop
+- ThemePopupPane themePopup
+- Label footer
+- UiTheme theme
+- ThemeAppearanceState appearanceState
+- Consumer<ThemeAppearanceState> onAppearanceChanged
++ <<Create>> SudokuPlayView(GameSession,UiTheme)
++ <<Create>> SudokuPlayView(GameSession,ThemeAppearanceState)
++ BoardGridPane getBoardPane()
++ NumberPadPane getNumberPad()
++ ToolbarPane getToolbar()
++ StatusBarPane getStatusBar()
++ HintBannerPane getHintBanner()
++ GameOverlayPane getGameOverlay()
++ void celebrateCompletedUnits(List<ConstraintGroup>)
++ void syncOverlayForSession(GameSession)
++ void setOnAppearanceChanged(Consumer<ThemeAppearanceState>)
++ void setThemePopupOpen(boolean)
++ boolean isThemePopupOpen()
++ void refresh(GameSession)
++ void showHintBanner(boolean)
++ void setUiTheme(UiTheme)
++ void applyAppearance(ThemeAppearanceState)
+- void syncBlurredBackdrop()
+- void captureBlurredBackdrop()
++ void onThemeChanged(ThemePalette)
+- double viewportWidth()
+- double viewportHeight()
+- void place(Region,double,double,double,double)
+- void fit()
+}
 
-BoardPresentationPane --> BoardGridPane
-BoardGridPane *-- CellPane
-BoardCreatorView --> BoardGridPane
-BoardCreatorView --> NumberPadPane
-ThemePopupPane ..> ThemeAppearanceState
-ThemeAppearanceState --> ThemeModeOption
-ThemeAppearanceState --> UiTheme
-ThemeAppearanceState ..> UiStyles
-SoundManager ..> SoundEffect
 
+class gui.component.HowToPlayOverlay {
+- {static} double DESIGN_WIDTH
+- {static} double DESIGN_HEIGHT
+- {static} double CARD_WIDTH
+- {static} double CARD_HEIGHT
+- Region backdrop
+- VBox card
+- Scale cardScale
+- Label titleLabel
+- Button closeButton
+- Label rulesHeader
+- Label rulesBody
+- Label shortcutsHeader
+- GridPane shortcutsGrid
+- ThemeAppearanceState appearanceState
++ <<Create>> HowToPlayOverlay()
+- void fitCard()
++ void showDialog(ThemeAppearanceState)
++ void hideDialog()
++ void applyAppearance(ThemeAppearanceState)
+- void populateShortcuts()
+}
+
+
+class gui.component.BoardGridPane {
+- {static} int GRID_SIZE
+- {static} int BOX_SIZE
+- {static} double CELL_SIZE
+- {static} double MIN_CELL_SIZE
+- {static} double TRACK_PERCENT
+- {static} double BOX_LINE_WIDTH
+- CellPane[][] cells
+- List<Region> boxBorders
+- AbstractSudokuBoard board
+- ThemePalette palette
+- BoardPosition selectedPosition
+- Set<BoardPosition> hintPositions
+- Consumer<BoardPosition> onCellSelected
++ <<Create>> BoardGridPane(AbstractSudokuBoard,ThemePalette)
++ void setBoard(AbstractSudokuBoard)
++ BoardPosition getSelectedPosition()
++ void setOnCellSelected(Consumer<BoardPosition>)
++ void selectCell(int,int)
++ void setHintPositions(Set<BoardPosition>)
++ void refresh()
++ void setPausedMask(boolean)
++ void playUnitCompletionWave(List<ConstraintGroup>)
++ void onThemeChanged(ThemePalette)
+- void configureGrid()
+- void buildCells()
+- void buildBoxBorders()
+- void updateCell(CellPane,Set<BoardPosition>,Set<BoardPosition>,Set<BoardPosition>,int)
+- Set<BoardPosition> getDiagonalPositions()
+- Border createBoxBorder()
+- void validateBoard(AbstractSudokuBoard)
+- void validatePosition(BoardPosition)
+}
+
+
+class gui.component.NumberPadPane {
+- {static} int DIGITS
+- {static} int SIDE
+- {static} double GAP
+- Button[] buttons
+- Label[] numbers
+- Label[] countBadges
+- int[] remainingCounts
+- boolean countsInitialized
+- ThemePalette palette
+- UiTheme theme
+- IntConsumer onNumberSelected
+- int selectedDigit
++ <<Create>> NumberPadPane(ThemePalette)
++ void setOnNumberSelected(IntConsumer)
++ void updateRemainingCounts(Map<Integer,Integer>)
++ void setSelectedDigit(int)
++ void setInputEnabled(boolean)
++ void onThemeChanged(ThemePalette)
++ void setUiTheme(UiTheme)
+- void createButton(int)
+- void applyStyles()
+}
+
+
+class gui.theme.ThemePreferencesStore {
+- Path preferencesPath
++ <<Create>> ThemePreferencesStore()
++ <<Create>> ThemePreferencesStore(Path)
++ {static} Path defaultPreferencesPath()
++ ThemeAppearanceState loadOrDefault()
++ void saveQuietly(ThemeAppearanceState)
+- Map<String,String> parseEntries(Path)
+}
+
+
+enum gui.audio.SoundEffect {
++  CLICK
++  PENCIL
++  ERASE
++  MISTAKE
++  HINT
++  UNIT_COMPLETE
++  WIN
++  LOSE
++  LOSE_CP
+- String resourcePath
+~ <<Create>> SoundEffect(String)
++ String getResourcePath()
+}
+
+
+enum gui.theme.ThemeModeOption {
++  LIGHT
++  DARK
++  CP_CHULA
++  CUSTOM
+- String displayName
+- UiTheme uiTheme
+~ <<Create>> ThemeModeOption(String,UiTheme)
++ String getDisplayName()
++ UiTheme getUiTheme()
+}
+
+
+class gui.audio.SoundManager {
+- {static} double DEFAULT_VOLUME
+- Map<SoundEffect,AudioClip> clipCache
+- boolean muted
+- double volume
++ <<Create>> SoundManager()
++ void play(SoundEffect)
++ void stop(SoundEffect)
++ void stopAll()
++ boolean isMuted()
++ void setMuted(boolean)
++ boolean toggleMuted()
++ double getVolume()
++ void setVolume(double)
++ {static} URL resolveResource(SoundEffect)
+- AudioClip loadClip(SoundEffect)
+}
+
+
+class gui.component.BoardPresentationPane {
+- BoardGridPane board
+- ImageView roof
+- ImageView customBoardImage
+- StackPane boardFrame
++ <<Create>> BoardPresentationPane(BoardGridPane)
++ void setUiTheme(UiTheme)
++ void setCustomBoardImage(Image)
+}
+
+
+enum gui.theme.UiTheme {
++  NORMAL
++  CP
+}
+
+class gui.component.CpArtwork {
+- <<Create>> CpArtwork()
++ {static} Node createSaladBowlIcon(double)
++ {static} Node createThemeModeBowlBadge(double,double)
++ {static} Node createDifficultyMonkeyIcon(Difficulty,double)
++ {static} Node createCpHeroEmblem(double,double)
++ {static} Node createLettuceAccent(double)
++ {static} Node createSunIcon(Color)
++ {static} Node createMoonIcon(Color)
+- {static} Node buildVectorCpHero(double,double)
++ {static} Node createSparkleBurst(double,Color)
++ {static} Node createCryingSaladBowl(double)
++ {static} Node createLaptopCongrats(double,double)
++ {static} Node createProfessorThumbsUp(double)
++ {static} Node createProfessorWave(double)
++ {static} Node createProfessorCalm(double)
++ {static} Node createTossedSaladBowl(double)
++ {static} Node createFallingLettuceLeaf(double)
++ {static} Node createTomatoAccent(double)
+- {static} Node buildVectorCryingSalad(double)
+- {static} Node buildVectorProfessorSticker(double,ProfessorPose,String)
+- {static} Node createProfessorGestureBadge(ProfessorPose,double,String,Color,Color)
+}
+
+enum gui.component.ProfessorPose {
++  THUMBS_UP
++  WAVE
++  CALM_BREATHE
+}
+
+class application.Main {
+- {static} String APP_TITLE
+- {static} double MIN_WIDTH
+- {static} double MIN_HEIGHT
+- AppShell shell
++ <<Create>> Main()
++ void start(Stage)
++ void stop()
++ {static} void main(String[])
+}
+
+
+class gui.view.HomeView {
+- {static} double DESIGN_WIDTH
+- {static} double DESIGN_HEIGHT
+- {static} double HALF_RES_BLUR_RADIUS
+- {static} Duration PRESS_ANIM_DURATION
+- StackPane liveBackdropStack
+- Pane homeContentLayer
+- Pane themeOverlayLayer
+- ImageView blurredBackdropView
+- Rectangle rootClip
+- Rectangle blurredBackdropClip
+- PauseTransition resizeBlurDebounce
+- Scale contentScale
+- Scale overlayScale
+- ImageView cpBackground
+- ImageView customBackground
+- Region cpVeil
+- Region modalBackdrop
+- Button themeModeButton
+- ThemePopupPane themePopup
+- VBox normalBrandBox
+- Label normalCpLabel
+- Label normalSudokuLabel
+- Label normalSubtitleLabel
+- VBox cpBrandBox
+- Label cpSudokuLabel
+- Label cpSubtitleLabel
+- VBox puzzleCard
+- Label chooseTitle
+- HBox variantBar
+- Map<VariantType,Button> variantButtons
+- Map<Difficulty,Button> difficultyButtons
+- HBox utilityBar
+- Button continueButton
+- Button creatorButton
+- Button helpButton
+- Label loadingLabel
+- HowToPlayOverlay howToPlayOverlay
+- ThemeAppearanceState appearanceState
+- VariantType selectedVariant
+- BiConsumer<VariantType,Difficulty> onStartGame
+- Consumer<ThemeAppearanceState> onAppearanceChanged
+- Runnable onContinueSaved
+- Runnable onOpenBoardCreator
++ <<Create>> HomeView(ThemeAppearanceState)
++ void setOnStartGame(BiConsumer<VariantType,Difficulty>)
++ void setOnAppearanceChanged(Consumer<ThemeAppearanceState>)
++ void setOnContinueSaved(Runnable)
++ void setOnOpenBoardCreator(Runnable)
++ void setSavedGameAvailable(boolean)
++ void setGenerating(boolean)
++ VariantType getSelectedVariant()
++ void setSelectedVariant(VariantType)
++ void setThemePopupOpen(boolean)
++ void setHowToPlayOpen(boolean)
++ void applyAppearance(ThemeAppearanceState)
+- void syncBlurredBackdrop()
+- void captureBlurredBackdrop()
+- void configureBackgroundLayers()
+- double viewportWidth()
+- double viewportHeight()
+- void configureThemeModeButton()
+- void configureNormalBrand()
+- void configureCpBrand()
+- void configurePuzzleCard()
+- void configureThemeOverlay()
+- void styleVariantButtons()
+- void styleDifficultyButtons()
+- void styleUtilityButtons()
+- void installPressAnimation(Button)
+- void animateScale(Node,double)
+- void place(Region,double,double,double,double)
+- void fit()
+}
+
+
+class gui.animation.UnitCompletionTracker {
+- Set<ConstraintGroup> completedGroups
++ <<Create>> UnitCompletionTracker()
++ void reset(AbstractSudokuBoard)
++ List<ConstraintGroup> detectNewlyCompleted(AbstractSudokuBoard)
++ {static} boolean isGroupSolved(AbstractSudokuBoard,ConstraintGroup)
+}
+
+
+class application.SudokuCli {
+- {static} int DEFAULT_TRACE_STEPS
+- {static} int EXPECTED_DEMO_VARIANT_ARG
+- {static} int EXPECTED_DEMO_DIFFICULTY_ARG
+- {static} int EXPECTED_DEMO_STEPS_ARG
+- {static} String PRESET_NAKED_SINGLE
+- {static} String PRESET_HIDDEN_SINGLE
+- {static} String PRESET_NAKED_PAIR
+- {static} String PRESET_POINTING_PAIR
+- {static} String PRESET_DIAGONAL_HIDDEN
+- InputStream inputStream
+- PrintStream out
+- GameSession session
+- GameStorage storage
++ <<Create>> SudokuCli(InputStream,PrintStream)
++ {static} void main(String[])
++ int run(String[])
+- int runOneShot(String[])
+- int handleDemoArgs(String[])
+- int handlePresetArgs(String[])
+- int handlePuzzleArgs(String[])
+- void runInteractiveRepl()
+- boolean dispatchCommand(String)
+- void executeNewCommand(String[])
+- void executePresetCommand(String[])
+- void executeLoadStringCommand(String[])
+- void executeCandidatesCommand(String[])
+- void executeApplyHintCommand()
+- void executeTraceCommand(String[])
+- void executeSetCommand(String[])
+- void executeNoteCommand(String[])
+- void executeEraseCommand(String[])
+- void executeUndoCommand()
+- void executeRedoCommand()
+- void executeSolveCommand()
+- void executeSaveCommand(String[])
+- void executeLoadCommand(String[])
+- void loadPreset(String)
+- void printBoardAndStatus()
+- String formatRemainingCounts(Map<Integer,Integer>)
+- void printSingleHint()
+- void printTrace(int)
+- VariantType parseVariant(String)
+- Difficulty parseDifficulty(String)
+- int parseOneBasedCoord(String)
+- void printHelp()
+}
+
+
+class gui.component.ToolbarPane {
+- {static} double SPACING
+- Map<InputMode,ToggleButton> modeButtons
+- Map<Action,Button> actionButtons
+- FlowPane supplemental
+- ToggleGroup modeGroup
+- Label noteBadge
+- ThemePalette palette
+- Consumer<InputMode> onModeChanged
+- Consumer<Action> onAction
+- Runnable onImmediateErase
++ <<Create>> ToolbarPane(ThemePalette)
++ void setOnModeChanged(Consumer<InputMode>)
++ void setOnAction(Consumer<Action>)
++ void setOnImmediateErase(Runnable)
++ void setInputMode(InputMode)
++ void setActionEnabled(Action,boolean)
++ void setModeSelectionEnabled(boolean)
++ void setPaused(boolean)
++ void onThemeChanged(ThemePalette)
++ FlowPane takeSupplementalControls()
++ void setHeaderPauseUsed(boolean)
+- void addMode(FlowPane,InputMode,String)
+- void addAction(FlowPane,Action)
+- void applyStyles()
+- void decorate(ButtonBase,String,String,boolean,boolean)
+- String buttonStyle(boolean)
+}
+
+
+enum gui.component.Action {
++  UNDO
++  REDO
++  HINT
++  APPLY_HINT
++  PAUSE
++  RESTART
+}
+
+class gui.component.HintBannerPane {
+- {static} double SPACING
+- {static} double PADDING
+- Label strategyLabel
+- Label actionLabel
+- Label explanationLabel
+- Button applyButton
+- Button dismissButton
+- ThemePalette palette
+- HintStep currentHint
+- Runnable onApplyHint
+- Runnable onDismiss
++ <<Create>> HintBannerPane(ThemePalette)
++ void setOnApplyHint(Runnable)
++ void setOnDismiss(Runnable)
++ void showHint(HintStep)
++ void clearHint()
++ void showMessage(String)
++ HintStep getCurrentHint()
++ Set<BoardPosition> getHighlightedPositions()
++ void onThemeChanged(ThemePalette)
+- void updateActionButtonsVisibility()
+- String formatAction(HintStep)
+}
+
+
+class gui.component.BoardCelebrationOverlay {
+- {static} double DESIGN_WIDTH
+- {static} double DESIGN_HEIGHT
++ <<Create>> BoardCelebrationOverlay()
++ void playUnitCompleted(List<ConstraintGroup>,ThemeAppearanceState)
+- void spawnSparkle(double,double,double,Color,Duration)
+- void spawnCpMascotPop()
+- void spawnCpSaladBounce()
+}
+
+
+class application.Launcher {
+- <<Create>> Launcher()
++ {static} void main(String[])
+- {static} void printUsage()
+}
+
+class gui.component.CellPane {
+- {static} int GRID_SIZE
+- {static} int NOTE_SIDE
+- {static} double PREFERRED_SIZE
+- {static} double MINIMUM_SIZE
+- {static} double CONTENT_PADDING
+- {static} double NOTE_PERCENT
+- {static} double DIGIT_SCALE
+- {static} double NOTE_SCALE
+- {static} double GRID_WIDTH
+- {static} double SELECTION_WIDTH
+- BoardPosition position
+- Label valueLabel
+- GridPane notesGrid
+- Label[] noteLabels
+- ThemePalette palette
+- Consumer<BoardPosition> onCellSelected
+- boolean isFixed
+- boolean isSelected
+- boolean isPeerHighlighted
+- boolean isSameDigitHighlighted
+- boolean hasConflict
+- boolean isHintHighlighted
+- boolean isDiagonalHighlighted
+- boolean isCompletionHighlighted
+- boolean isMasked
++ <<Create>> CellPane(int,int,ThemePalette)
++ BoardPosition getPosition()
++ void render(Cell)
++ void setOnCellSelected(Consumer<BoardPosition>)
++ void setSelected(boolean)
++ void setPeerHighlighted(boolean)
++ void setSameDigitHighlighted(boolean)
++ void setConflict(boolean)
++ void setHintHighlighted(boolean)
++ void setDiagonalHighlighted(boolean)
++ void setMasked(boolean)
++ void playCompletionPulse(Duration)
++ void onThemeChanged(ThemePalette)
+- void configureLayout()
+- void buildNotesGrid()
+- void configureInput()
+- void notifySelection()
+- void validateCell(Cell)
+- void refreshAppearance()
+- ThemeColorRole backgroundRole()
+- void updateFonts()
+- Color color(ThemeColorRole)
+- BorderStroke stroke(ThemeColorRole,double)
+}
+
+
+class gui.theme.ThemeAppearanceState {
+- ThemeModeOption mode
+- UiTheme uiTheme
+- ThemePalette palette
+- String customThemeHex
+- String customBackgroundHex
+- String customBoardHex
+- Image customBackgroundImage
+- Image customBoardImage
++ <<Create>> ThemeAppearanceState(ThemeModeOption,UiTheme,ThemePalette,String,String,String,Image,Image)
++ {static} ThemeAppearanceState defaultLight()
++ ThemeModeOption getMode()
++ UiTheme getUiTheme()
++ ThemePalette getPalette()
++ String getCustomThemeHex()
++ String getCustomBackgroundHex()
++ String getCustomBoardHex()
++ Image getCustomBackgroundImage()
++ Image getCustomBoardImage()
++ boolean isDarkSurface()
++ ThemeAppearanceState withMode(ThemeModeOption)
++ ThemeAppearanceState withCustomColors(String,String,String)
++ ThemeAppearanceState withCustomBackgroundImage(Image)
++ ThemeAppearanceState withCustomBoardImage(Image)
+}
+
+
+class gui.component.StatusBarPane {
+- {static} double GAP
+- {static} String BACK_ICON_PATH
+- {static} String REDO_ICON_PATH
+- {static} String SOUND_ON_PATH
+- {static} String SOUND_MUTED_PATH
+- Label variantLabel
+- Label difficultyLabel
+- Label timerLabel
+- Label mistakesLabel
+- Label mistakeTitle
+- Label[] captions
+- Button backHomeButton
+- Button redoButton
+- Button muteButton
+- SVGPath backIcon
+- SVGPath redoIcon
+- SVGPath muteIcon
+- Button themeButton
+- Button pauseButton
+- ThemePalette palette
+- UiTheme theme
+- boolean paused
+- boolean muted
+- boolean hasMistakes
+- boolean bottomBorderVisible
++ <<Create>> StatusBarPane(ThemePalette)
++ void render(GameSession)
++ void setElapsedSeconds(long)
++ void onThemeChanged(ThemePalette)
++ void setOnPause(Runnable)
++ void setOnBackHome(Runnable)
++ void setOnThemeToggle(Runnable)
++ void setOnRedo(Runnable)
++ void setRedoEnabled(boolean)
++ void setOnMuteToggle(Runnable)
++ void setMuted(boolean)
++ void setUiTheme(UiTheme)
++ void setBottomBorderVisible(boolean)
++ void setPaused(boolean)
+- void updatePauseGraphic()
+- void applyStyles()
+- String labelStyle(double,ThemeColorRole)
+- {static} SVGPath createStrokeIcon(String)
+}
+
+
+class gui.component.ThemePopupPane {
+- VBox themeCard
+- VBox customCard
+- Label themeTitle
+- Button closeButton
+- Label customTitle
+- Label colorHeader
+- Label imageHeader
+- Map<ThemeModeOption,Button> modeButtons
+- Label[] customRowLabels
+- ColorPicker themeColorPicker
+- ColorPicker backgroundColorPicker
+- ColorPicker boardColorPicker
+- Circle themeSwatch
+- Circle backgroundSwatch
+- Circle boardSwatch
+- Button backgroundImageButton
+- Button clearBackgroundImageButton
+- Button boardImageButton
+- Button clearBoardImageButton
+- ThemeAppearanceState state
+- Consumer<ThemeAppearanceState> onAppearanceChanged
+- Runnable onCloseRequested
+- boolean customPanelVisible
+- boolean updatingControls
++ <<Create>> ThemePopupPane(ThemeAppearanceState)
++ void setOnAppearanceChanged(Consumer<ThemeAppearanceState>)
++ void setOnCloseRequested(Runnable)
++ void syncFromState(ThemeAppearanceState)
+- void buildThemeCard()
+- Button createModeRow(ThemeModeOption)
+- void buildCustomCard()
+- void configureColorPicker(ColorPicker,String)
+- void configureImageButtons(Button,Button,String,boolean)
+- HBox buildCustomRow(Label,Circle,ColorPicker,Button,Button)
+- void handleModeSelected(ThemeModeOption)
+- void applyCustomColors()
+- void chooseCustomImage(boolean)
+- void emitState(ThemeAppearanceState)
+- void updateImageButtonState(Button,Button,boolean)
+- void applyCardStyles()
+- Node buildModeRowGraphic(ThemeModeOption,String,Color,boolean)
+- Node createTriangleArrow(String)
+- void styleSwatch(Circle,ColorPicker,String,String)
+}
+
+
+class gui.view.AppShell {
+- ThemeManager themeManager
+- GameSession session
+- FileGameStorage storage
+- Path autosavePath
+- ThemePreferencesStore themeStore
+- PuzzleGenerator puzzleGenerator
+- SoundManager soundManager
+- UnitCompletionTracker completionTracker
+- HomeView homeView
+- SudokuPlayView playView
+- BoardCreatorView creatorView
+- ThemeAppearanceState appearanceState
+- VariantType activeVariant
+- Difficulty activeDifficulty
+- boolean generatingPuzzle
++ <<Create>> AppShell()
++ <<Create>> AppShell(Path)
++ <<Create>> AppShell(Path,ThemePreferencesStore)
++ {static} Path defaultAutosavePath()
++ ThemeManager getThemeManager()
++ GameSession getSession()
++ SoundManager getSoundManager()
++ ThemeAppearanceState getAppearanceState()
++ HomeView getHomeView()
++ SudokuPlayView getPlayView()
++ BoardCreatorView getCreatorView()
++ void startPuzzleImmediate(AbstractSudokuBoard,Difficulty)
++ boolean hasResumableAutosave()
++ void startNewGame(VariantType,Difficulty)
++ void continueSavedGame()
++ void openBoardCreator()
++ void showHome()
++ void applyAppearance(ThemeAppearanceState)
++ void shutdown()
++ void onBoardChanged(AbstractSudokuBoard)
++ void onStatusChanged(GameStatus)
++ void onMistakeCountChanged(int,int)
++ void onTimerTick(long)
++ void onHintGenerated(HintStep)
+- void enterActivePlayView()
+- SudokuPlayView createPlayView()
+- void handleSceneKeyPressed(KeyEvent)
+- void moveSelection(SudokuPlayView,int,int,KeyEvent)
+- void submitDigit(SudokuPlayView,int)
+- void eraseSelectedCell(SudokuPlayView)
+- void toggleMute(SudokuPlayView)
+- void togglePause(SudokuPlayView)
+- void restartPuzzle(SudokuPlayView)
+- void afterBoardMutation(SudokuPlayView,int,InputMode)
+- void handleToolbarAction(SudokuPlayView,ToolbarPane.Action,Runnable)
+- void clearAutosaveFile()
+}
+
+
+class gui.view.BoardCreatorView {
+- {static} double DESIGN_WIDTH
+- {static} double DESIGN_HEIGHT
+- {static} double HEADER_HEIGHT
+- {static} double HEADER_DIVIDER_THICKNESS
+- Pane headerDividerLayer
+- Region headerDivider
+- Pane canvas
+- Scale canvasScale
+- Rectangle rootClip
+- GameSession session
+- FileGameStorage storage
+- BoardGridPane boardPane
+- NumberPadPane numberPad
+- HBox header
+- Button backButton
+- Label titleLabel
+- Button standardButton
+- Button diagonalButton
+- VBox controlPanel
+- Label statusLabel
+- Map<Difficulty,Button> difficultyButtons
+- Button clearCellButton
+- Button clearBoardButton
+- Button validateButton
+- Button importButton
+- Button exportButton
+- Button playButton
+- ThemeAppearanceState appearanceState
+- VariantType activeVariant
+- Difficulty selectedDifficulty
+- Runnable onBackHome
+- Consumer<Difficulty> onPlayBoard
++ <<Create>> BoardCreatorView(GameSession,FileGameStorage,ThemeAppearanceState)
++ void setOnBackHome(Runnable)
++ void setOnPlayBoard(Consumer<Difficulty>)
++ boolean handleShortcut(ShortcutAction)
++ void resetCreator(VariantType)
++ void refreshAndValidate()
++ void applyAppearance(ThemeAppearanceState)
+- void buildHeader()
+- void buildControls()
+- void applyCreatorDigit(int)
+- void moveSelection(int,int)
+- void runValidation()
+- void importBoard()
+- void exportBoard()
+- void styleChip(Button,boolean,ThemePalette)
+- void place(Region,double,double,double,double)
+- void fit()
+}
+
+
+
+
+gui.controller.KeyboardShortcutHandler +.. gui.controller.KeyboardShortcutHandler$ShortcutAction
+javafx.application.Application <|-- application.DemoShowcase
+application.DemoShowcase +.. application.DemoShowcase$CaptureStep
+javafx.scene.layout.StackPane <|-- gui.component.GameOverlayPane
+logic.theme.ThemeListener <|.. gui.view.SudokuPlayView
+javafx.scene.layout.StackPane <|-- gui.view.SudokuPlayView
+javafx.scene.layout.StackPane <|-- gui.component.HowToPlayOverlay
+logic.theme.ThemeListener <|.. gui.component.BoardGridPane
+javafx.scene.layout.GridPane <|-- gui.component.BoardGridPane
+logic.theme.ThemeListener <|.. gui.component.NumberPadPane
+javafx.scene.layout.GridPane <|-- gui.component.NumberPadPane
+javafx.scene.layout.VBox <|-- gui.component.BoardPresentationPane
+javafx.application.Application <|-- application.Main
+javafx.scene.layout.StackPane <|-- gui.view.HomeView
+logic.theme.ThemeListener <|.. gui.component.ToolbarPane
+javafx.scene.layout.VBox <|-- gui.component.ToolbarPane
+logic.theme.ThemeListener <|.. gui.component.HintBannerPane
+javafx.scene.layout.VBox <|-- gui.component.HintBannerPane
+javafx.scene.layout.Pane <|-- gui.component.BoardCelebrationOverlay
+logic.theme.ThemeListener <|.. gui.component.CellPane
+javafx.scene.layout.StackPane <|-- gui.component.CellPane
+logic.theme.ThemeListener <|.. gui.component.StatusBarPane
+javafx.scene.layout.HBox <|-- gui.component.StatusBarPane
+javafx.scene.layout.HBox <|-- gui.component.ThemePopupPane
+logic.game.GameStateListener <|.. gui.view.AppShell
+javafx.scene.layout.StackPane <|-- gui.view.AppShell
+javafx.scene.layout.StackPane <|-- gui.view.BoardCreatorView
 @enduml

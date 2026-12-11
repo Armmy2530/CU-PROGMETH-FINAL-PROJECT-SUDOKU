@@ -1,138 +1,197 @@
 @startuml
-title Sudoku Studio - Solvers, Hint Engine & Generator (logic.solver)
-
-skinparam classAttributeIconSize 0
-skinparam shadowing false
-
-package "logic.solver" {
-
-    interface SudokuSolver {
-        + solve(board : AbstractSudokuBoard) : boolean
-        + findSolution(board : AbstractSudokuBoard) : Optional<AbstractSudokuBoard>
-        + countSolutions(board : AbstractSudokuBoard, limit : int) : int
-        + isSolvable(board : AbstractSudokuBoard) : boolean
-        + hasUniqueSolution(board : AbstractSudokuBoard) : boolean
-    }
-
-    class BacktrackingSolver {
-        + BacktrackingSolver()
-        + solve(board : AbstractSudokuBoard) : boolean
-        + solveRandomized(board : AbstractSudokuBoard, random : Random) : boolean
-        + findSolution(board : AbstractSudokuBoard) : Optional<AbstractSudokuBoard>
-        + countSolutions(board : AbstractSudokuBoard, limit : int) : int
-        + isSolvable(board : AbstractSudokuBoard) : boolean
-        + hasUniqueSolution(board : AbstractSudokuBoard) : boolean
-    }
-
-    enum HintActionType {
-        SET_VALUE
-        ELIMINATE_CANDIDATES
-        - displayName : String
-        + getDisplayName() : String
-    }
-
-    class HintStep <<final>> {
-        - strategyName : String
-        - actionType : HintActionType
-        - targetPosition : BoardPosition
-        - suggestedValue : int
-        - relatedPositions : Set<BoardPosition>
-        - eliminations : Map<BoardPosition, Set<Integer>>
-        - explanation : String
-        + {static} placement(...) : HintStep
-        + {static} elimination(...) : HintStep
-        + toDetailedString() : String
-    }
-
-    interface HintStrategy {
-        + getStrategyName() : String
-        + getDifficultyRank() : int
-        + findHint(board : AbstractSudokuBoard) : Optional<HintStep>
-        + findHint(board : AbstractSudokuBoard, candidates : Map<BoardPosition, Set<Integer>>) : Optional<HintStep>
-    }
-
-    abstract class AbstractHintStrategy {
-        - strategyName : String
-        - difficultyRank : int
-        # AbstractHintStrategy(strategyName : String, difficultyRank : int)
-        + getStrategyName() : String
-        + getDifficultyRank() : int
-        + findHint(board : AbstractSudokuBoard) : Optional<HintStep>
-        # computeCandidateMap(board : AbstractSudokuBoard) : Map<BoardPosition, Set<Integer>>
-        # getEmptyPositionsInGroup(group : ConstraintGroup, candidates : Map) : List<BoardPosition>
-        # collectGroupRelatedPositions(group : ConstraintGroup, excluded : Collection) : Set<BoardPosition>
-    }
-
-    class NakedSingleStrategy {
-        + NakedSingleStrategy()
-        + findHint(board : AbstractSudokuBoard, candidates : Map) : Optional<HintStep>
-    }
-
-    class HiddenSingleStrategy {
-        + HiddenSingleStrategy()
-        + findHint(board : AbstractSudokuBoard, candidates : Map) : Optional<HintStep>
-    }
-
-    class NakedPairStrategy {
-        + NakedPairStrategy()
-        + findHint(board : AbstractSudokuBoard, candidates : Map) : Optional<HintStep>
-    }
-
-    class PointingPairStrategy {
-        + PointingPairStrategy()
-        + findHint(board : AbstractSudokuBoard, candidates : Map) : Optional<HintStep>
-    }
-
-    class SolverFallbackStrategy {
-        - solver : SudokuSolver
-        + SolverFallbackStrategy(solver : SudokuSolver)
-        + findHint(board : AbstractSudokuBoard, candidates : Map) : Optional<HintStep>
-    }
-
-    class HintEngine {
-        - strategies : List<HintStrategy>
-        + HintEngine()
-        + HintEngine(strategies : List<HintStrategy>)
-        + getStrategies() : List<HintStrategy>
-        + findHint(board : AbstractSudokuBoard) : Optional<HintStep>
-        + findPlacementHint(board : AbstractSudokuBoard) : Optional<HintStep>
-        + traceSolutionHints(board : AbstractSudokuBoard, maxSteps : int) : List<HintStep>
-    }
-
-    class GeneratedPuzzle <<final>> {
-        - puzzleBoard : AbstractSudokuBoard
-        - solutionBoard : AbstractSudokuBoard
-        - variantType : VariantType
-        - difficulty : Difficulty
-        - clueCount : int
-        - maxStrategyRankUsed : int
-        + getPuzzleBoard() : AbstractSudokuBoard
-        + getSolutionBoard() : AbstractSudokuBoard
-    }
-
-    class PuzzleGenerator {
-        - solver : BacktrackingSolver
-        - hintEngine : HintEngine
-        - random : Random
-        + PuzzleGenerator()
-        + PuzzleGenerator(solver : BacktrackingSolver, random : Random)
-        + generate(variant : VariantType, difficulty : Difficulty) : GeneratedPuzzle
-    }
+class logic.solver.BacktrackingSolver {
+- {static} int UNIQUE_CHECK_LIMIT
++ <<Create>> BacktrackingSolver()
++ boolean solve(AbstractSudokuBoard)
++ boolean solveRandomized(AbstractSudokuBoard,Random)
++ Optional<AbstractSudokuBoard> findSolution(AbstractSudokuBoard)
++ int countSolutions(AbstractSudokuBoard,int)
++ boolean isSolvable(AbstractSudokuBoard)
++ boolean hasUniqueSolution(AbstractSudokuBoard)
+- boolean solveRecursive(AbstractSudokuBoard,Random)
+- int countRecursive(AbstractSudokuBoard,int,int)
+- CellCandidateSelection selectBestEmptyCell(AbstractSudokuBoard)
+- boolean isBetterSelection(int,int,Set<Integer>,int)
+- void applySolvedValues(AbstractSudokuBoard,AbstractSudokuBoard)
 }
 
-SudokuSolver <|.. BacktrackingSolver
-HintStrategy <|.. AbstractHintStrategy
-AbstractHintStrategy <|-- NakedSingleStrategy
-AbstractHintStrategy <|-- HiddenSingleStrategy
-AbstractHintStrategy <|-- NakedPairStrategy
-AbstractHintStrategy <|-- PointingPairStrategy
-AbstractHintStrategy <|-- SolverFallbackStrategy
-SolverFallbackStrategy --> SudokuSolver
-HintEngine o-- "*" HintStrategy
-HintStrategy ..> HintStep
-HintStep --> HintActionType
-PuzzleGenerator --> BacktrackingSolver
-PuzzleGenerator --> HintEngine
-PuzzleGenerator ..> GeneratedPuzzle : creates
 
+class logic.solver.BacktrackingSolver$CellCandidateSelection {
+- BoardPosition position
+- Set<Integer> candidates
+- <<Create>> CellCandidateSelection(BoardPosition,Set<Integer>)
+}
+
+
+class logic.solver.HintEngine {
+- List<HintStrategy> strategies
++ <<Create>> HintEngine()
++ <<Create>> HintEngine(List<HintStrategy>)
++ List<HintStrategy> getStrategies()
++ Optional<HintStep> findHint(AbstractSudokuBoard)
++ Optional<HintStep> findPlacementHint(AbstractSudokuBoard)
++ List<HintStep> traceSolutionHints(AbstractSudokuBoard,int)
+- Optional<HintStep> findFirstHint(AbstractSudokuBoard,Map<BoardPosition,Set<Integer>>)
+- Optional<HintStep> findFallbackPlacement(AbstractSudokuBoard,Map<BoardPosition,Set<Integer>>)
+- boolean advanceWorkingState(AbstractSudokuBoard,Map<BoardPosition,Set<Integer>>,HintStep)
+- boolean applyEliminations(Map<BoardPosition,Set<Integer>>,Map<BoardPosition,Set<Integer>>)
+- Map<BoardPosition,Set<Integer>> buildCandidateMap(AbstractSudokuBoard)
+}
+
+
+class logic.solver.HintStep {
+- String strategyName
+- HintActionType actionType
+- BoardPosition targetPosition
+- int suggestedValue
+- Set<BoardPosition> relatedPositions
+- Map<BoardPosition,Set<Integer>> eliminations
+- String explanation
+- <<Create>> HintStep(String,HintActionType,BoardPosition,int,Set<BoardPosition>,Map<BoardPosition,Set<Integer>>,String)
++ {static} HintStep placement(String,BoardPosition,int,Set<BoardPosition>,String)
++ {static} HintStep elimination(String,Map<BoardPosition,Set<Integer>>,Set<BoardPosition>,String)
++ String getStrategyName()
++ HintActionType getActionType()
++ BoardPosition getTargetPosition()
++ int getSuggestedValue()
++ Set<BoardPosition> getRelatedPositions()
++ Map<BoardPosition,Set<Integer>> getEliminations()
++ String getExplanation()
++ String toDetailedString()
+- String formatEliminations()
+- {static} Map<BoardPosition,Set<Integer>> freezeEliminations(Map<BoardPosition,Set<Integer>>)
++ boolean equals(Object)
++ int hashCode()
++ String toString()
+}
+
+
+class logic.solver.NakedPairStrategy {
+- {static} int RANK
+- {static} int PAIR_SIZE
++ <<Create>> NakedPairStrategy()
++ Optional<HintStep> findHint(AbstractSudokuBoard,Map<BoardPosition,Set<Integer>>)
+- List<BoardPosition> collectTwoCandidateCells(ConstraintGroup,Map<BoardPosition,Set<Integer>>)
+- Optional<HintStep> searchPairsInGroup(ConstraintGroup,List<BoardPosition>,Map<BoardPosition,Set<Integer>>)
+- Map<BoardPosition,Set<Integer>> collectEliminations(ConstraintGroup,BoardPosition,BoardPosition,Set<Integer>,Map<BoardPosition,Set<Integer>>)
+}
+
+
+class logic.solver.GeneratedPuzzle {
+- AbstractSudokuBoard puzzleBoard
+- AbstractSudokuBoard solutionBoard
+- VariantType variantType
+- Difficulty difficulty
+- int clueCount
+- int maxStrategyRankUsed
++ <<Create>> GeneratedPuzzle(AbstractSudokuBoard,AbstractSudokuBoard,VariantType,Difficulty,int,int)
++ AbstractSudokuBoard getPuzzleBoard()
++ AbstractSudokuBoard getSolutionBoard()
++ VariantType getVariantType()
++ Difficulty getDifficulty()
++ int getClueCount()
++ int getMaxStrategyRankUsed()
+}
+
+
+interface logic.solver.HintStrategy {
+~ String getStrategyName()
+~ int getDifficultyRank()
+~ Optional<HintStep> findHint(AbstractSudokuBoard)
+~ Optional<HintStep> findHint(AbstractSudokuBoard,Map<BoardPosition,Set<Integer>>)
+}
+
+class logic.solver.HiddenSingleStrategy {
+- {static} int RANK
++ <<Create>> HiddenSingleStrategy()
++ Optional<HintStep> findHint(AbstractSudokuBoard,Map<BoardPosition,Set<Integer>>)
+- List<BoardPosition> findPositionsAcceptingDigit(List<BoardPosition>,Map<BoardPosition,Set<Integer>>,int)
+}
+
+
+class logic.solver.PointingPairStrategy {
+- {static} int RANK
+- {static} int MIN_POINTING_CELLS
++ <<Create>> PointingPairStrategy()
++ Optional<HintStep> findHint(AbstractSudokuBoard,Map<BoardPosition,Set<Integer>>)
+- List<BoardPosition> collectDigitPositions(ConstraintGroup,Map<BoardPosition,Set<Integer>>,int)
+- Optional<HintStep> checkIntersectingLines(AbstractSudokuBoard,ConstraintGroup,List<BoardPosition>,int,Map<BoardPosition,Set<Integer>>)
+- boolean allContainedInGroup(List<BoardPosition>,ConstraintGroup)
+- Map<BoardPosition,Set<Integer>> findExternalEliminations(ConstraintGroup,ConstraintGroup,int,Map<BoardPosition,Set<Integer>>)
+}
+
+
+enum logic.solver.HintActionType {
++  SET_VALUE
++  ELIMINATE_CANDIDATES
+- String displayName
+~ <<Create>> HintActionType(String)
++ String getDisplayName()
+}
+
+
+class logic.solver.PuzzleGenerator {
+- {static} int MAX_TRACE_MULTIPLIER
+- BacktrackingSolver solver
+- HintEngine hintEngine
+- Random random
++ <<Create>> PuzzleGenerator()
++ <<Create>> PuzzleGenerator(BacktrackingSolver,Random)
++ <<Create>> PuzzleGenerator(BacktrackingSolver,HintEngine,Random)
++ GeneratedPuzzle generate(VariantType,Difficulty)
+- void digUniqueHoles(AbstractSudokuBoard,int)
+- List<BoardPosition> collectAllPositions(int)
+- void lockClues(AbstractSudokuBoard)
+- int evaluateMaxStrategyRank(AbstractSudokuBoard)
+}
+
+
+class logic.solver.NakedSingleStrategy {
+- {static} int RANK
++ <<Create>> NakedSingleStrategy()
++ Optional<HintStep> findHint(AbstractSudokuBoard,Map<BoardPosition,Set<Integer>>)
+- Set<BoardPosition> collectBlockingPeers(AbstractSudokuBoard,BoardPosition)
+}
+
+
+interface logic.solver.SudokuSolver {
+~ boolean solve(AbstractSudokuBoard)
+~ Optional<AbstractSudokuBoard> findSolution(AbstractSudokuBoard)
+~ int countSolutions(AbstractSudokuBoard,int)
+~ boolean isSolvable(AbstractSudokuBoard)
+~ boolean hasUniqueSolution(AbstractSudokuBoard)
+}
+
+class logic.solver.SolverFallbackStrategy {
+- {static} int RANK
+- SudokuSolver solver
++ <<Create>> SolverFallbackStrategy(SudokuSolver)
++ Optional<HintStep> findHint(AbstractSudokuBoard,Map<BoardPosition,Set<Integer>>)
+- BoardPosition selectMostConstrainedCell(AbstractSudokuBoard,Map<BoardPosition,Set<Integer>>)
+}
+
+
+abstract class logic.solver.AbstractHintStrategy {
+- String strategyName
+- int difficultyRank
+# <<Create>> AbstractHintStrategy(String,int)
++ String getStrategyName()
++ int getDifficultyRank()
++ Optional<HintStep> findHint(AbstractSudokuBoard)
+# Map<BoardPosition,Set<Integer>> computeCandidateMap(AbstractSudokuBoard)
+# List<BoardPosition> getEmptyPositionsInGroup(ConstraintGroup,Map<BoardPosition,Set<Integer>>)
+# Set<BoardPosition> collectGroupRelatedPositions(ConstraintGroup,Collection<BoardPosition>)
+}
+
+
+
+
+logic.solver.SudokuSolver <|.. logic.solver.BacktrackingSolver
+logic.solver.BacktrackingSolver +.. logic.solver.BacktrackingSolver$CellCandidateSelection
+logic.solver.AbstractHintStrategy <|-- logic.solver.NakedPairStrategy
+logic.solver.AbstractHintStrategy <|-- logic.solver.HiddenSingleStrategy
+logic.solver.AbstractHintStrategy <|-- logic.solver.PointingPairStrategy
+logic.solver.AbstractHintStrategy <|-- logic.solver.NakedSingleStrategy
+logic.solver.AbstractHintStrategy <|-- logic.solver.SolverFallbackStrategy
+logic.solver.HintStrategy <|.. logic.solver.AbstractHintStrategy
 @enduml
