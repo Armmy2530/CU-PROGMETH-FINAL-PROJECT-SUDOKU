@@ -2,15 +2,7 @@
 
 **2110215 Programming Methodology I — Final Project (Chulalongkorn University)**
 
-Sudoku Studio is a desktop Multi-Variant Sudoku Platform built with Java 25 and JavaFX 25.0.4. Phases 0–3 (full pure-Java domain engine, solvers, hint pipeline, puzzle generator, undo/redo commands, session lifecycle, persistence, theme model, and terminal Hint CLI) are complete and ready for Mai's Phase 4 JavaFX UI work.
-
-## Team & Ownership
-
-| Member | Primary Ownership | Packages |
-| --- | --- | --- |
-| **Armmy** | Domain logic, solvers, hint engine, commands, persistence, tests | `logic.*`, `src/test/java/logic/*` |
-| **Mai** | JavaFX UI views, custom components, CSS theming, audio | `gui.*`, `src/main/resources/*` |
-| **Shared** | Application entry point, integration, report, UML, demo video | `application.*`, `docs/*` |
+Sudoku Studio is a desktop Multi-Variant Sudoku Platform built with Java 25 and JavaFX 25.0.4, featuring Standard 9×9 and Diagonal 9×9 variants, a multi-strategy step-by-step Hint Engine, Undo/Redo, Autosave, Board Creator, Light/Dark/CP Chula/Custom themes, animations, and bundled audio.
 
 ## Tech Stack
 
