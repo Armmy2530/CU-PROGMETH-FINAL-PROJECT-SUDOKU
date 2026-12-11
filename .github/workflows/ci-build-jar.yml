@@ -1,0 +1,157 @@
+name: CI & Build Runnable JARs
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-build-jar-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  verify:
+    name: Test, Checkstyle & Javadoc
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run tests, Checkstyle, Javadoc, and submission JAR
+        run: ./gradlew check javadoc jar --no-daemon --console=plain
+
+      - name: Upload submission JAR (with sources)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sudoku-studio-with-sources-jar
+          path: build/libs/*-with-sources.jar
+          retention-days: 30
+
+  build-runnable-jar:
+    name: Build Runnable JAR (${{ matrix.platform }})
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: windows
+          - os: macos-latest
+            platform: macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build runnable fat JAR (${{ matrix.platform }})
+        shell: bash
+        run: ./gradlew fatJar -PplatformTag=${{ matrix.platform }} --no-daemon --console=plain
+
+      - name: Smoke-test runnable JAR from an empty directory
+        shell: bash
+        run: |
+          JAR_PATH="$(ls -1 build/libs/*-${{ matrix.platform }}.jar | head -n 1)"
+          ABS_JAR="$(cd "$(dirname "$JAR_PATH")" && pwd)/$(basename "$JAR_PATH")"
+          if command -v cygpath >/dev/null 2>&1; then
+            ABS_JAR="$(cygpath -w "$ABS_JAR")"
+          fi
+          echo "Testing runnable JAR: $ABS_JAR"
+          ls -lh "$JAR_PATH"
+
+          EMPTY_DIR="$(mktemp -d)"
+          (
+            cd "$EMPTY_DIR"
+            java -jar "$ABS_JAR" --help
+            java -jar "$ABS_JAR" --cli --preset diagonal-hidden
+          )
+          rm -rf "$EMPTY_DIR"
+
+      - name: Upload runnable JAR (${{ matrix.platform }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: sudoku-studio-runnable-${{ matrix.platform }}
+          path: build/libs/*-${{ matrix.platform }}.jar
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs:
+      - verify
+      - build-runnable-jar
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all built JAR artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        shell: bash
+        run: |
+          cd release-artifacts
+          sha256sum *.jar > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG_NAME" release-artifacts/* \
+            --repo "${{ github.repository }}" \
+            --title "CP Sudoku Studio $TAG_NAME" \
+            --notes "$(cat <<'EOF'
+          ## CP Sudoku Studio — Runnable JARs
+
+          Download the JAR matching your OS and run it with **JDK 25+**:
+
+          ```bash
+          # Standard desktop game
+          java -jar sudoku-studio-1-<platform>.jar
+
+          # 2-window Presenter Demo mode
+          java -jar sudoku-studio-1-<platform>.jar --demo
+
+          # Terminal Hint & Logic CLI
+          java -jar sudoku-studio-1-<platform>.jar --cli
+          ```
+
+          - `sudoku-studio-1-linux.jar` — Linux x64 (bundled JavaFX 25 runtime)
+          - `sudoku-studio-1-windows.jar` — Windows x64 (bundled JavaFX 25 runtime)
+          - `sudoku-studio-1-macos-arm64.jar` — macOS Apple Silicon (bundled JavaFX 25 runtime)
+          - `sudoku-studio-1-with-sources.jar` — Course submission JAR (compiled classes + Java sources)
+          EOF
+          )"
