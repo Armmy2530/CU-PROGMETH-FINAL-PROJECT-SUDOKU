@@ -6,8 +6,6 @@
  * Handles serializing and restoring game states, autosaves, and custom
  * board definitions using pure standard-library I/O.
  *
- * <p><strong>Owner:</strong> Armmy (Logic).
- *
  * <p><strong>Dependency Rules:</strong> Uses pure JDK standard-library APIs
  * (no external runtime JAR dependencies and zero {@code javafx.*} imports).
  */

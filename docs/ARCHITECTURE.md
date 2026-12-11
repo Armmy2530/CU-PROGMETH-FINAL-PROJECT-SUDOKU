@@ -34,21 +34,23 @@ Sudoku Studio follows a strict **three-layer architecture** modeled on CU 211021
 
 ---
 
-## 2. Package Ownership & Responsibilities
+## 2. Package Responsibilities
 
-| Package | Owner | Responsibility | Allowed Imports |
-| --- | --- | --- | --- |
-| `application` | Shared | JavaFX entry point (`Main.java`), initial stage & dependency wiring | `javafx.*`, `logic.*`, `gui.*` |
-| `logic.board` | Armmy | Board hierarchy (`AbstractSudokuBoard`, `StandardSudokuBoard`, `DiagonalSudokuBoard`), `Cell`, `BoardPosition`, `Difficulty`, `VariantType` | `java.*` only |
-| `logic.solver` | Armmy | `SudokuSolver`, `HintStrategy`, `AbstractHintStrategy`, concrete hint strategies, `BacktrackingSolver`, `HintEngine`, `PuzzleGenerator` | `java.*`, `logic.board` |
-| `logic.command` | Armmy | `GameCommand`, `AbstractCellCommand`, `SetValueCommand`, `ToggleNoteCommand`, `EraseCellCommand`, `CommandHistory` | `java.*`, `logic.board` |
-| `logic.game` | Armmy | `GameSession`, `GameTimer`, `GameStateListener`, `GameStatus`, `GameStatistics` | `java.*`, `logic.board`, `logic.solver`, `logic.command`, `logic.persistence` |
-| `logic.persistence` | Armmy | `GameStorage`, text/properties-based autosave, save/load, custom board import/export | `java.*`, `logic.board`, `logic.game` |
-| `logic.theme` | Armmy & Mai | `ThemePalette`, `ThemePreset`, `ThemeListener`, `ThemeManager` (pure hex/font token model) | `java.*` only |
-| `gui.view` | Mai | Top-level screens/dialogs (Main Menu, Game Workspace, Board Creator, Theme Studio, How-To Dialog) | `javafx.*`, `logic.*`, `gui.component`, `gui.controller` |
-| `gui.component` | Mai | Custom controls (`BoardGridPane`, `CellPane`, `NumberPadPane`, `ToolbarPane`, `StatusBarPane`, `HintBannerPane`) | `javafx.*`, `logic.*` |
-| `gui.controller` | Mai | Input controllers, keyboard shortcut dispatcher, `Platform.runLater` UI bridge | `javafx.*`, `logic.*`, `gui.*` |
-| `gui.audio` | Mai | `SoundManager` loading bundled audio via `ClassLoader` | `javafx.scene.media.*`, `java.*` |
+| Package | Responsibility | Allowed Imports |
+| --- | --- | --- |
+| `application` | Entry points (`Main.java`, `Launcher.java`, `DemoShowcase.java`, `SudokuCli.java`) & startup wiring | `javafx.*`, `logic.*`, `gui.*` |
+| `logic.board` | Board hierarchy (`AbstractSudokuBoard`, `StandardSudokuBoard`, `DiagonalSudokuBoard`), `Cell`, `BoardPosition`, `Difficulty`, `VariantType` | `java.*` only |
+| `logic.solver` | `SudokuSolver`, `HintStrategy`, `AbstractHintStrategy`, concrete hint strategies, `BacktrackingSolver`, `HintEngine`, `PuzzleGenerator` | `java.*`, `logic.board` |
+| `logic.command` | `GameCommand`, `AbstractCellCommand`, `SetValueCommand`, `ToggleNoteCommand`, `EraseCellCommand`, `CommandHistory` | `java.*`, `logic.board` |
+| `logic.game` | `GameSession`, `GameTimer`, `GameStateListener`, `GameStatus`, `GameStatistics` | `java.*`, `logic.board`, `logic.solver`, `logic.command`, `logic.persistence` |
+| `logic.persistence` | `GameStorage`, text/properties-based autosave, save/load, custom board import/export | `java.*`, `logic.board`, `logic.game` |
+| `logic.theme` | `ThemePalette`, `ThemePreset`, `ThemeListener`, `ThemeManager` (pure hex/font token model) | `java.*` only |
+| `gui.view` | Top-level screens (`AppShell`, `HomeView`, `SudokuPlayView`, `BoardCreatorView`) | `javafx.*`, `logic.*`, `gui.*` |
+| `gui.component` | Custom controls (`BoardGridPane`, `CellPane`, `NumberPadPane`, `ToolbarPane`, `StatusBarPane`, `HintBannerPane`, `ThemePopupPane`, `GameOverlayPane`, `HowToPlayOverlay`, `BoardCelebrationOverlay`) | `javafx.*`, `logic.*`, `gui.theme` |
+| `gui.controller` | Keyboard shortcut dispatcher (`KeyboardShortcutHandler`) | `javafx.*`, `logic.*`, `gui.*` |
+| `gui.theme` | Theme appearance state, Light/Dark/CP/Custom palettes, bundled fonts/artwork loaders, theme persistence | `javafx.*`, `logic.theme` |
+| `gui.animation` | Unit-completion tracker (`UnitCompletionTracker`) for row/col/box/diagonal celebration waves | `logic.board` |
+| `gui.audio` | `SoundManager` & `SoundEffect` loading bundled WAV audio via `ClassLoader` | `javafx.scene.media.*`, `java.*` |
 
 ---
 

@@ -1,159 +1,406 @@
 @startuml
-title Sudoku Studio - Commands, Game Session, Persistence & Themes
-
-skinparam classAttributeIconSize 0
-skinparam shadowing false
-
-package "logic.command" {
-    interface GameCommand {
-        + execute() : boolean
-        + undo() : void
-        + getDescription() : String
-    }
-
-    abstract class AbstractCellCommand {
-        - board : AbstractSudokuBoard
-        - position : BoardPosition
-        - previousValue : int
-        - previousNotes : Set<Integer>
-        - executed : boolean
-        # AbstractCellCommand(board : AbstractSudokuBoard, position : BoardPosition)
-        + execute() : boolean
-        + undo() : void
-        # {abstract} applyToCell(cell : Cell) : boolean
-        # undoAdditionalEffects() : void
-    }
-
-    class SetValueCommand
-    class ToggleNoteCommand
-    class EraseCellCommand
-    class ApplyHintCommand {
-        - board : AbstractSudokuBoard
-        - hintStep : HintStep
-        - delegateSetCommand : SetValueCommand
-        - previousNotesByCell : Map<BoardPosition, Set<Integer>>
-        + execute() : boolean
-        + undo() : void
-    }
-
-    class CommandHistory {
-        - undoStack : Deque<GameCommand>
-        - redoStack : Deque<GameCommand>
-        + executeCommand(command : GameCommand) : boolean
-        + undo() : boolean
-        + redo() : boolean
-        + canUndo() : boolean
-        + canRedo() : boolean
-    }
+abstract class logic.command.AbstractCellCommand {
+- AbstractSudokuBoard board
+- BoardPosition position
+- int previousValue
+- Set<Integer> previousNotes
+- boolean executed
+# <<Create>> AbstractCellCommand(AbstractSudokuBoard,BoardPosition)
++ boolean execute()
++ void undo()
+# {abstract}boolean applyToCell(Cell)
+# void undoAdditionalEffects()
+# AbstractSudokuBoard getBoard()
+# BoardPosition getPosition()
+# int getPreviousValue()
+# Set<Integer> getPreviousNotes()
 }
 
-package "logic.persistence" {
-    class StorageException
-    class GameSnapshot <<final>>
-    interface GameStorage {
-        + saveGame(snapshot : GameSnapshot, filePath : Path) : void
-        + loadGame(filePath : Path) : GameSnapshot
-        + exportPuzzle(board : AbstractSudokuBoard, filePath : Path) : void
-        + importPuzzle(filePath : Path) : AbstractSudokuBoard
-        + parsePuzzleString(variant : VariantType, puzzleText : String) : AbstractSudokuBoard
-    }
-    class FileGameStorage
+
+interface logic.theme.ThemeListener {
+~ void onThemeChanged(ThemePalette)
 }
 
-package "logic.game" {
-    enum GameStatus {
-        NOT_STARTED
-        PLAYING
-        PAUSED
-        WON
-        LOST
-        CREATING_BOARD
-    }
-    enum InputMode {
-        PEN
-        NOTE
-        ERASE
-    }
-    class BoardValidationResult <<final>>
-    interface GameStateListener
-    class GameTimer {
-        - elapsedSeconds : AtomicLong
-        - running : AtomicBoolean
-        - tickListeners : List<LongConsumer>
-        + start() : void
-        + pause() : void
-        + resume() : void
-        + reset() : void
-        + tickOnce() : void
-        + formatTime() : String
-    }
-    class GameSession {
-        - board : AbstractSudokuBoard
-        - solutionBoard : AbstractSudokuBoard
-        - difficulty : Difficulty
-        - status : GameStatus
-        - inputMode : InputMode
-        - mistakes : int
-        - maxMistakes : int
-        - hintsUsed : int
-        + startNewGame(variant : VariantType, difficulty : Difficulty) : void
-        + startGameFromPuzzle(puzzle : AbstractSudokuBoard, difficulty : Difficulty) : void
-        + enterBoardCreator(variant : VariantType) : void
-        + validateCreatorBoard() : BoardValidationResult
-        + placeDigit(row : int, col : int, digit : int) : boolean
-        + requestHint() : Optional<HintStep>
-        + requestAndApplyHint() : Optional<HintStep>
-        + undo() : boolean
-        + redo() : boolean
-        + createSnapshot() : GameSnapshot
-        + restoreFromSnapshot(snapshot : GameSnapshot) : void
-    }
+class logic.persistence.FileGameStorage {
+- {static} int FORMAT_VERSION
+- {static} String NOTE_KEY_PREFIX
++ <<Create>> FileGameStorage()
++ void saveGame(GameSnapshot,Path)
++ GameSnapshot loadGame(Path)
++ void exportPuzzle(AbstractSudokuBoard,Path)
++ AbstractSudokuBoard importPuzzle(Path)
++ AbstractSudokuBoard parsePuzzleString(VariantType,String)
++ boolean hasSavedGame(Path)
++ void deleteSavedGame(Path)
+- void writeUtf8File(Path,String)
+- String readUtf8File(Path)
+- Map<String,String> parseKeyValueFile(Path)
+- Map<String,String> parseKeyValueLines(String)
+- boolean looksLikeKeyValueFormat(String)
+- String stripCommentLines(String)
+- String requireField(Map<String,String>,String)
+- E parseEnum(Map<String,String>,String,Class<E>)
+- int parseIntField(Map<String,String>,String)
+- long parseLongField(Map<String,String>,String)
+- String encodeIntMatrix(int[][])
+- int[][] decodeIntMatrix(String,int)
+- String encodeFixedMatrix(boolean[][])
+- boolean[][] decodeFixedMatrix(String,int)
+- void appendNotes(StringBuilder,Map<BoardPosition,Set<Integer>>)
+- Map<BoardPosition,Set<Integer>> decodeNotes(Map<String,String>,int)
+- BoardPosition parseNotePosition(String,int)
+- Set<Integer> parseNoteDigits(String,int)
 }
 
-package "logic.theme" {
-    enum ThemeColorRole
-    class ThemePalette <<final>>
-    enum ThemePreset
-    interface ThemeListener {
-        + onThemeChanged(newPalette : ThemePalette) : void
-    }
-    class ThemeManager {
-        - currentPalette : ThemePalette
-        - customThemes : Map<String, ThemePalette>
-        - listeners : List<ThemeListener>
-        + applyPreset(preset : ThemePreset) : void
-        + applyPalette(palette : ThemePalette) : void
-        + updateColor(role : ThemeColorRole, hexColor : String) : void
-        + savePalette(palette : ThemePalette, filePath : Path) : void
-        + loadPalette(filePath : Path) : ThemePalette
-    }
+
+class logic.command.SetValueCommand {
+- int newValue
+- List<BoardPosition> clearedNotePeers
++ <<Create>> SetValueCommand(AbstractSudokuBoard,BoardPosition,int)
+# boolean applyToCell(Cell)
+# void undoAdditionalEffects()
++ String getDescription()
 }
 
-GameCommand <|.. AbstractCellCommand
-AbstractCellCommand <|-- SetValueCommand
-AbstractCellCommand <|-- ToggleNoteCommand
-AbstractCellCommand <|-- EraseCellCommand
-GameCommand <|.. ApplyHintCommand
-ApplyHintCommand o-- SetValueCommand
-CommandHistory o-- "*" GameCommand
 
-GameStorage <|.. FileGameStorage
-GameStorage ..> GameSnapshot
-FileGameStorage ..> StorageException
+interface logic.game.GameStateListener {
+~ void onBoardChanged(AbstractSudokuBoard)
+~ void onStatusChanged(GameStatus)
+~ void onMistakeCountChanged(int,int)
+~ void onTimerTick(long)
+~ void onHintGenerated(HintStep)
+~ void onGameCompleted(boolean,long,int)
+}
 
-GameSession *-- CommandHistory
-GameSession *-- GameTimer
-GameSession --> GameStatus
-GameSession --> InputMode
-GameSession o-- "*" GameStateListener
-GameSession ..> BoardValidationResult
-GameSession ..> GameStorage
-GameSession ..> GameSnapshot
+class logic.persistence.StorageException {
++ <<Create>> StorageException(String)
++ <<Create>> StorageException(String,Throwable)
+}
 
-ThemeManager --> ThemePalette
-ThemeManager o-- "*" ThemeListener
-ThemePreset ..> ThemePalette
-ThemePalette --> ThemeColorRole
-ThemeManager ..> StorageException
+interface logic.persistence.GameStorage {
+~ void saveGame(GameSnapshot,Path)
+~ GameSnapshot loadGame(Path)
+~ void exportPuzzle(AbstractSudokuBoard,Path)
+~ AbstractSudokuBoard importPuzzle(Path)
+~ AbstractSudokuBoard parsePuzzleString(VariantType,String)
+~ boolean hasSavedGame(Path)
+~ void deleteSavedGame(Path)
+}
 
+enum logic.game.GameStatus {
++  NOT_STARTED
++  PLAYING
++  PAUSED
++  WON
++  LOST
++  CREATING_BOARD
+}
+
+class logic.game.BoardValidationResult {
+- boolean valid
+- boolean solvable
+- boolean uniqueSolution
+- int clueCount
+- Set<BoardPosition> conflictingPositions
+- String message
++ <<Create>> BoardValidationResult(boolean,boolean,boolean,int,Set<BoardPosition>,String)
++ boolean isValid()
++ boolean isSolvable()
++ boolean hasUniqueSolution()
++ int getClueCount()
++ Set<BoardPosition> getConflictingPositions()
++ String getMessage()
+}
+
+
+class logic.command.ApplyHintCommand {
+- AbstractSudokuBoard board
+- HintStep hintStep
+- SetValueCommand delegateSetCommand
+- Map<BoardPosition,Set<Integer>> previousNotesByCell
+- boolean executed
++ <<Create>> ApplyHintCommand(AbstractSudokuBoard,HintStep)
++ boolean execute()
++ void undo()
++ String getDescription()
+- boolean executeEliminations()
+- boolean applyEliminationToCell(BoardPosition,Cell,Set<Integer>)
+}
+
+
+class logic.game.GameSession {
+- {static} int UNIQUE_SOLUTION_CHECK_LIMIT
+- SudokuSolver solver
+- HintEngine hintEngine
+- PuzzleGenerator puzzleGenerator
+- CommandHistory commandHistory
+- GameTimer timer
+- List<GameStateListener> listeners
+- AbstractSudokuBoard board
+- AbstractSudokuBoard solutionBoard
+- Difficulty difficulty
+- GameStatus status
+- InputMode inputMode
+- int mistakes
+- int maxMistakes
+- int hintsUsed
+- GameStorage autosaveStorage
+- Path autosavePath
+- String lastAutosaveError
++ <<Create>> GameSession()
++ <<Create>> GameSession(SudokuSolver,HintEngine,PuzzleGenerator,GameTimer)
++ void startNewGame(VariantType,Difficulty)
++ void startGameFromPuzzle(AbstractSudokuBoard,Difficulty)
++ void enterBoardCreator(VariantType)
++ void setCreatorCell(int,int,int)
++ BoardValidationResult validateCreatorBoard()
++ void playCreatorBoard(Difficulty)
++ boolean placeDigit(int,int,int)
++ boolean toggleNote(int,int,int)
++ boolean eraseCell(int,int)
++ boolean applyInput(int,int,int)
++ boolean undo()
++ boolean redo()
++ boolean canUndo()
++ boolean canRedo()
++ Optional<HintStep> requestHint()
++ Optional<HintStep> requestAndApplyHint()
++ boolean solveBoard()
++ void pause()
++ void resume()
++ void restartCurrentPuzzle()
++ GameSnapshot createSnapshot()
++ void restoreFromSnapshot(GameSnapshot)
++ void configureAutosave(GameStorage,Path)
++ void saveTo(GameStorage,Path)
++ void loadFrom(GameStorage,Path)
++ void addListener(GameStateListener)
++ void removeListener(GameStateListener)
++ AbstractSudokuBoard getBoard()
++ AbstractSudokuBoard getSolutionBoard()
++ Difficulty getDifficulty()
++ GameStatus getStatus()
++ InputMode getInputMode()
++ void setInputMode(InputMode)
++ int getMistakes()
++ int getMaxMistakes()
++ void setMaxMistakes(int)
++ int getHintsUsed()
++ long getElapsedSeconds()
++ String getFormattedTime()
++ HintEngine getHintEngine()
++ GameTimer getTimer()
++ String getLastAutosaveError()
++ void shutdown()
+- void initializePlayingState(Difficulty)
+- void lockNonZeroCells(AbstractSudokuBoard)
+- void evaluatePlacementOutcome(int,int,int)
+- void checkVictoryAfterChange()
+- void performAutosaveIfConfigured()
+- void notifyBoardChanged()
+- void notifyStatusChanged()
+- void notifyMistakesChanged()
+- void notifyTimerTick(long)
+- void notifyHintGenerated(HintStep)
+- void notifyGameCompleted(boolean)
+}
+
+
+class logic.persistence.GameSnapshot {
+- VariantType variantType
+- Difficulty difficulty
+- String statusName
+- int size
+- int[][] values
+- boolean[][] fixedFlags
+- Map<BoardPosition,Set<Integer>> notes
+- int[][] solutionValues
+- int mistakes
+- int maxMistakes
+- int hintsUsed
+- long elapsedSeconds
++ <<Create>> GameSnapshot(VariantType,Difficulty,String,int[][],boolean[][],Map<BoardPosition,Set<Integer>>,int[][],int,int,int,long)
++ {static} GameSnapshot fromBoard(AbstractSudokuBoard,AbstractSudokuBoard,Difficulty,String,int,int,int,long)
++ AbstractSudokuBoard toBoard()
++ AbstractSudokuBoard toSolutionBoard()
++ VariantType getVariantType()
++ Difficulty getDifficulty()
++ String getStatusName()
++ int getSize()
++ int[][] getValues()
++ boolean[][] getFixedFlags()
++ Map<BoardPosition,Set<Integer>> getNotes()
++ int[][] getSolutionValues()
++ int getMistakes()
++ int getMaxMistakes()
++ int getHintsUsed()
++ long getElapsedSeconds()
+- {static} int[][] copyIntMatrix(int[][],int)
+- {static} boolean[][] copyBooleanMatrix(boolean[][],int)
+- {static} Map<BoardPosition,Set<Integer>> freezeNotes(Map<BoardPosition,Set<Integer>>)
++ boolean equals(Object)
++ int hashCode()
+}
+
+
+class logic.game.GameTimer {
+- {static} long SECONDS_PER_MINUTE
+- {static} long SECONDS_PER_HOUR
+- AtomicLong elapsedSeconds
+- AtomicBoolean running
+- List<LongConsumer> tickListeners
+- Object scheduleLock
+- ScheduledExecutorService executor
+- ScheduledFuture<?> scheduledTask
++ <<Create>> GameTimer()
++ void start()
++ void pause()
++ void resume()
++ void reset()
++ void setElapsedSeconds(long)
++ long getElapsedSeconds()
++ boolean isRunning()
++ void tickOnce()
++ String formatTime()
++ {static} String formatDuration(long)
++ void addTickListener(LongConsumer)
++ void removeTickListener(LongConsumer)
++ void shutdown()
+- void ensureScheduled()
+}
+
+
+class logic.command.CommandHistory {
+- Deque<GameCommand> undoStack
+- Deque<GameCommand> redoStack
++ <<Create>> CommandHistory()
++ boolean executeCommand(GameCommand)
++ boolean canUndo()
++ boolean canRedo()
++ boolean undo()
++ boolean redo()
++ int getUndoCount()
++ int getRedoCount()
++ void clear()
+}
+
+
+class logic.theme.ThemePalette {
+- {static} Pattern HEX_COLOR_PATTERN
+- String name
+- String fontFamily
+- Map<ThemeColorRole,String> colors
++ <<Create>> ThemePalette(String,String,Map<ThemeColorRole,String>)
++ {static} String normalizeHexColor(String)
+- {static} String normalizeHexColor(String,ThemeColorRole)
++ String getName()
++ String getFontFamily()
++ String getColor(ThemeColorRole)
++ Map<ThemeColorRole,String> getColors()
++ ThemePalette withColor(ThemeColorRole,String)
++ ThemePalette withName(String)
++ ThemePalette withFontFamily(String)
++ boolean equals(Object)
++ int hashCode()
++ String toString()
+}
+
+
+enum logic.game.InputMode {
++  PEN
++  NOTE
++  ERASE
+}
+
+class logic.theme.ThemeManager {
+- {static} String COLOR_KEY_PREFIX
+- ThemePalette currentPalette
+- Map<String,ThemePalette> customThemes
+- List<ThemeListener> listeners
++ <<Create>> ThemeManager()
++ ThemePalette getCurrentPalette()
++ void applyPreset(ThemePreset)
++ void applyPalette(ThemePalette)
++ void updateColor(ThemeColorRole,String)
++ void registerCustomTheme(ThemePalette)
++ Map<String,ThemePalette> getCustomThemes()
++ void savePalette(ThemePalette,Path)
++ ThemePalette loadPalette(Path)
++ void addListener(ThemeListener)
++ void removeListener(ThemeListener)
+- Map<String,String> parseThemeEntries(Path)
+- void notifyListeners()
+}
+
+
+class logic.command.EraseCellCommand {
++ <<Create>> EraseCellCommand(AbstractSudokuBoard,BoardPosition)
+# boolean applyToCell(Cell)
++ String getDescription()
+}
+
+class logic.command.ToggleNoteCommand {
+- int digit
++ <<Create>> ToggleNoteCommand(AbstractSudokuBoard,BoardPosition,int)
+# boolean applyToCell(Cell)
++ String getDescription()
+}
+
+
+enum logic.theme.ThemeColorRole {
++  BACKGROUND
++  SURFACE
++  TEXT_PRIMARY
++  TEXT_SECONDARY
++  GRID_LINE
++  BOX_BORDER
++  DIAGONAL_TINT
++  CELL_BACKGROUND
++  CELL_SELECTED
++  CELL_PEER_HIGHLIGHT
++  CELL_SAME_DIGIT
++  CELL_HINT_HIGHLIGHT
++  FIXED_NUMBER
++  USER_NUMBER
++  NOTE_TEXT
++  ERROR_TEXT
++  ERROR_BACKGROUND
++  ACCENT
+- String displayName
+~ <<Create>> ThemeColorRole(String)
++ String getDisplayName()
+}
+
+
+enum logic.theme.ThemePreset {
++  LIGHT
++  DARK
++  OCEAN
++  FOREST
+- {static} String DEFAULT_FONT
+- ThemePalette palette
+~ <<Create>> ThemePreset(ThemePalette)
++ ThemePalette toPalette()
+- {static} ThemePalette createLightPalette()
+- {static} ThemePalette createDarkPalette()
+- {static} ThemePalette createOceanPalette()
+- {static} ThemePalette createForestPalette()
+}
+
+
+interface logic.command.GameCommand {
+~ boolean execute()
+~ void undo()
+~ String getDescription()
+}
+
+
+
+logic.command.GameCommand <|.. logic.command.AbstractCellCommand
+logic.persistence.GameStorage <|.. logic.persistence.FileGameStorage
+logic.command.AbstractCellCommand <|-- logic.command.SetValueCommand
+logic.persistence.Exception <|-- logic.persistence.StorageException
+logic.command.GameCommand <|.. logic.command.ApplyHintCommand
+logic.command.AbstractCellCommand <|-- logic.command.EraseCellCommand
+logic.command.AbstractCellCommand <|-- logic.command.ToggleNoteCommand
 @enduml

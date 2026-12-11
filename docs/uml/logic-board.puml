@@ -1,145 +1,194 @@
 @startuml
-title Sudoku Studio - Core Board Domain (logic.board)
-
-skinparam classAttributeIconSize 0
-skinparam shadowing false
-
-package "logic.board" {
-
-    class BoardPosition <<final>> {
-        - row : int
-        - col : int
-        + BoardPosition(row : int, col : int)
-        + getRow() : int
-        + getCol() : int
-        + toDisplayLabel() : String
-        + compareTo(other : BoardPosition) : int
-    }
-
-    enum ConstraintGroupType {
-        ROW
-        COLUMN
-        BOX
-        DIAGONAL
-        CUSTOM
-        - displayName : String
-        + getDisplayName() : String
-    }
-
-    class ConstraintGroup <<final>> {
-        - name : String
-        - type : ConstraintGroupType
-        - positions : List<BoardPosition>
-        - positionSet : Set<BoardPosition>
-        + ConstraintGroup(name : String, type : ConstraintGroupType, positions : List<BoardPosition>)
-        + getName() : String
-        + getType() : ConstraintGroupType
-        + getPositions() : List<BoardPosition>
-        + contains(position : BoardPosition) : boolean
-    }
-
-    enum VariantType {
-        STANDARD
-        DIAGONAL
-        - displayName : String
-        - description : String
-        + getDisplayName() : String
-        + getDescription() : String
-        + createEmptyBoard() : AbstractSudokuBoard
-    }
-
-    enum Difficulty {
-        EASY
-        MEDIUM
-        HARD
-        EVIL
-        - displayName : String
-        - targetClues : int
-        - defaultMistakeLimit : int
-        + getDisplayName() : String
-        + getTargetClues() : int
-        + getDefaultMistakeLimit() : int
-    }
-
-    class Cell {
-        + {static} EMPTY_VALUE : int = 0
-        - row : int
-        - col : int
-        - value : int
-        - isFixed : boolean
-        - notes : Set<Integer>
-        + Cell(row : int, col : int)
-        + Cell(row : int, col : int, value : int, isFixed : boolean)
-        + Cell(other : Cell)
-        + getPosition() : BoardPosition
-        + getValue() : int
-        + setValue(value : int) : void
-        + forceSetValue(value : int, isFixed : boolean) : void
-        + isEmpty() : boolean
-        + isFixed() : boolean
-        + getNotes() : Set<Integer>
-        + toggleNote(digit : int) : boolean
-        + clearNotes() : void
-    }
-
-    abstract class AbstractSudokuBoard {
-        + {static} DEFAULT_SIZE : int = 9
-        + {static} DEFAULT_BOX_ROWS : int = 3
-        + {static} DEFAULT_BOX_COLS : int = 3
-        - size : int
-        - boxRows : int
-        - boxCols : int
-        - grid : Cell[][]
-        - constraintGroups : List<ConstraintGroup>
-        - peersByPosition : Map<BoardPosition, Set<BoardPosition>>
-        - groupsByPosition : Map<BoardPosition, List<ConstraintGroup>>
-        # AbstractSudokuBoard(size : int, boxRows : int, boxCols : int)
-        + {abstract} getVariantType() : VariantType
-        + {abstract} copy() : AbstractSudokuBoard
-        # {abstract} buildConstraintGroups() : List<ConstraintGroup>
-        + getHighlightGroups() : List<ConstraintGroup>
-        + getCell(row : int, col : int) : Cell
-        + setValue(row : int, col : int, value : int) : void
-        + setFixedClue(row : int, col : int, value : int) : void
-        + getConstraintGroups() : List<ConstraintGroup>
-        + getPeerPositions(row : int, col : int) : Set<BoardPosition>
-        + isValidPlacement(row : int, col : int, value : int) : boolean
-        + getConflictingPositions(row : int, col : int) : Set<BoardPosition>
-        + getCandidates(row : int, col : int) : Set<Integer>
-        + isSolved() : boolean
-        + toPrettyString() : String
-        # buildStandardRowColBoxGroups() : List<ConstraintGroup>
-        # copyCellsFrom(source : AbstractSudokuBoard) : void
-    }
-
-    class StandardSudokuBoard {
-        + StandardSudokuBoard()
-        + StandardSudokuBoard(initialGrid : int[][])
-        + getVariantType() : VariantType
-        # buildConstraintGroups() : List<ConstraintGroup>
-        + copy() : StandardSudokuBoard
-    }
-
-    class DiagonalSudokuBoard {
-        + DiagonalSudokuBoard()
-        + DiagonalSudokuBoard(initialGrid : int[][])
-        + getVariantType() : VariantType
-        # buildConstraintGroups() : List<ConstraintGroup>
-        + getHighlightGroups() : List<ConstraintGroup>
-        + isOnMainDiagonal(row : int, col : int) : boolean
-        + isOnAntiDiagonal(row : int, col : int) : boolean
-        + isOnAnyDiagonal(row : int, col : int) : boolean
-        + copy() : DiagonalSudokuBoard
-    }
+class logic.board.Cell {
++ {static} int EMPTY_VALUE
+- int row
+- int col
+- int value
+- boolean isFixed
+- Set<Integer> notes
++ <<Create>> Cell(int,int)
++ <<Create>> Cell(int,int,int,boolean)
++ <<Create>> Cell(Cell)
++ int getRow()
++ int getCol()
++ BoardPosition getPosition()
++ int getValue()
++ void setValue(int)
++ void forceSetValue(int,boolean)
++ boolean isEmpty()
++ boolean isFixed()
++ void setFixed(boolean)
++ Set<Integer> getNotes()
++ boolean hasNote(int)
++ void addNote(int)
++ boolean removeNote(int)
++ boolean toggleNote(int)
++ void clearNotes()
++ void setNotes(Set<Integer>)
++ boolean equals(Object)
++ int hashCode()
++ String toString()
 }
 
-AbstractSudokuBoard <|-- StandardSudokuBoard
-AbstractSudokuBoard <|-- DiagonalSudokuBoard
-AbstractSudokuBoard *-- "size x size" Cell
-AbstractSudokuBoard o-- "*" ConstraintGroup
-ConstraintGroup --> ConstraintGroupType
-ConstraintGroup o-- "*" BoardPosition
-Cell ..> BoardPosition
-VariantType ..> AbstractSudokuBoard : creates
 
+class logic.board.StandardSudokuBoard {
++ <<Create>> StandardSudokuBoard()
++ <<Create>> StandardSudokuBoard(int[][])
++ VariantType getVariantType()
+# List<ConstraintGroup> buildConstraintGroups()
++ StandardSudokuBoard copy()
+}
+
+abstract class logic.board.AbstractSudokuBoard {
++ {static} int DEFAULT_SIZE
++ {static} int DEFAULT_BOX_ROWS
++ {static} int DEFAULT_BOX_COLS
+- int size
+- int boxRows
+- int boxCols
+- Cell[][] grid
+- List<ConstraintGroup> constraintGroups
+- Map<BoardPosition,Set<BoardPosition>> peersByPosition
+- Map<BoardPosition,List<ConstraintGroup>> groupsByPosition
+# <<Create>> AbstractSudokuBoard(int,int,int)
++ {abstract}VariantType getVariantType()
++ {abstract}AbstractSudokuBoard copy()
+# {abstract}List<ConstraintGroup> buildConstraintGroups()
++ List<ConstraintGroup> getHighlightGroups()
++ int getSize()
++ int getBoxRows()
++ int getBoxCols()
++ int getMaxValue()
++ boolean isInBounds(int,int)
++ boolean isValidDigit(int)
++ Cell getCell(int,int)
++ Cell getCell(BoardPosition)
++ int getValue(int,int)
++ void setValue(int,int,int)
++ void setFixedClue(int,int,int)
++ void clearAll()
++ void loadFromMatrix(int[][],boolean)
++ int[][] toValueMatrix()
++ List<ConstraintGroup> getConstraintGroups()
++ List<ConstraintGroup> getGroupsContaining(BoardPosition)
++ Set<BoardPosition> getPeerPositions(int,int)
++ Set<BoardPosition> getPeerPositions(BoardPosition)
++ boolean isValidPlacement(int,int,int)
++ Set<BoardPosition> getConflictingPositions(int,int)
++ Set<BoardPosition> getAllConflictingPositions()
++ Set<Integer> getCandidates(int,int)
++ boolean hasAnyConflict()
++ boolean isFull()
++ boolean isSolved()
++ int countPlacedDigit(int)
++ int countRemainingForDigit(int)
++ Map<Integer,Integer> getRemainingDigitCounts()
++ int countEmptyCells()
++ int countFilledCells()
++ String toPrettyString()
+# List<ConstraintGroup> buildStandardRowColBoxGroups()
+# void copyCellsFrom(AbstractSudokuBoard)
+- void ensureConstraintsInitialized()
+- void freezeConstraintIndexes(List<ConstraintGroup>,Map<BoardPosition,List<ConstraintGroup>>,Map<BoardPosition,Set<BoardPosition>>)
+- ConstraintGroup createRowGroup(int)
+- ConstraintGroup createColumnGroup(int)
+- ConstraintGroup createBoxGroup(int,int)
+- void appendColumnHeader(StringBuilder)
+- String buildHorizontalBorder()
+- void appendGridRow(StringBuilder,int)
+- void validateBounds(int,int)
+- void validateValueRange(int)
++ boolean equals(Object)
++ int hashCode()
++ String toString()
+}
+
+
+class logic.board.ConstraintGroup {
+- String name
+- ConstraintGroupType type
+- List<BoardPosition> positions
+- Set<BoardPosition> positionSet
++ <<Create>> ConstraintGroup(String,ConstraintGroupType,List<BoardPosition>)
++ String getName()
++ ConstraintGroupType getType()
++ List<BoardPosition> getPositions()
++ boolean contains(BoardPosition)
++ boolean equals(Object)
++ int hashCode()
++ String toString()
+}
+
+
+enum logic.board.Difficulty {
++  EASY
++  MEDIUM
++  HARD
+- String displayName
+- int targetClues
+- int defaultMistakeLimit
+~ <<Create>> Difficulty(String,int,int)
++ String getDisplayName()
++ int getTargetClues()
++ int getDefaultMistakeLimit()
+}
+
+
+class logic.board.BoardPosition {
+- int row
+- int col
++ <<Create>> BoardPosition(int,int)
++ int getRow()
++ int getCol()
++ String toDisplayLabel()
++ int compareTo(BoardPosition)
++ boolean equals(Object)
++ int hashCode()
++ String toString()
+}
+
+
+enum logic.board.VariantType {
++  STANDARD
++  DIAGONAL
+- String displayName
+- String description
+~ <<Create>> VariantType(String,String)
++ String getDisplayName()
++ String getDescription()
++ AbstractSudokuBoard createEmptyBoard()
+}
+
+
+enum logic.board.ConstraintGroupType {
++  ROW
++  COLUMN
++  BOX
++  DIAGONAL
++  CUSTOM
+- String displayName
+~ <<Create>> ConstraintGroupType(String)
++ String getDisplayName()
+}
+
+
+class logic.board.DiagonalSudokuBoard {
++ <<Create>> DiagonalSudokuBoard()
++ <<Create>> DiagonalSudokuBoard(int[][])
++ VariantType getVariantType()
+# List<ConstraintGroup> buildConstraintGroups()
++ List<ConstraintGroup> getHighlightGroups()
++ boolean isOnMainDiagonal(int,int)
++ boolean isOnAntiDiagonal(int,int)
++ boolean isOnAnyDiagonal(int,int)
++ DiagonalSudokuBoard copy()
+- ConstraintGroup buildMainDiagonalGroup()
+- ConstraintGroup buildAntiDiagonalGroup()
+}
+
+
+
+logic.board.AbstractSudokuBoard <|-- logic.board.StandardSudokuBoard
+logic.board.Comparable <|.. logic.board.BoardPosition
+logic.board.AbstractSudokuBoard <|-- logic.board.DiagonalSudokuBoard
 @enduml
