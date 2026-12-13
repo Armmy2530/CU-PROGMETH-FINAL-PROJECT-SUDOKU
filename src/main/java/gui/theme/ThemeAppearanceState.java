@@ -145,6 +145,24 @@ public final class ThemeAppearanceState {
     }
 
     /**
+     * Returns the custom background image only when {@link ThemeModeOption#CUSTOM} is active.
+     *
+     * @return active custom background {@link Image}, or null in Light/Dark/CP modes
+     */
+    public Image getActiveCustomBackgroundImage() {
+        return mode == ThemeModeOption.CUSTOM ? customBackgroundImage : null;
+    }
+
+    /**
+     * Returns the custom 9x9 board image only when {@link ThemeModeOption#CUSTOM} is active.
+     *
+     * @return active custom board {@link Image}, or null in Light/Dark/CP modes
+     */
+    public Image getActiveCustomBoardImage() {
+        return mode == ThemeModeOption.CUSTOM ? customBoardImage : null;
+    }
+
+    /**
      * Returns whether this state represents a dark surface palette.
      *
      * @return {@code true} when dark contrast styling should be used

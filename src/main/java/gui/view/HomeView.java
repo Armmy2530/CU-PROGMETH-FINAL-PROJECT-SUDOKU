@@ -301,7 +301,8 @@ public class HomeView extends StackPane {
         this.appearanceState = Objects.requireNonNull(state, "state must not be null");
         ThemePalette palette = state.getPalette();
         boolean cp = state.getUiTheme() == UiTheme.CP;
-        boolean hasCustomBg = state.getCustomBackgroundImage() != null;
+        javafx.scene.image.Image activeCustomBg = state.getActiveCustomBackgroundImage();
+        boolean hasCustomBg = activeCustomBg != null;
 
         String bgHex = palette.getColor(ThemeColorRole.BACKGROUND);
         liveBackdropStack.setStyle("-fx-background-color: " + bgHex + ";");
@@ -313,7 +314,7 @@ public class HomeView extends StackPane {
         if (hasCustomBg) {
             UiStyles.applyCoverViewport(
                 customBackground,
-                state.getCustomBackgroundImage(),
+                activeCustomBg,
                 viewportWidth(),
                 viewportHeight());
             customBackground.setVisible(true);
@@ -321,6 +322,7 @@ public class HomeView extends StackPane {
                 ? "-fx-background-color: rgba(28,22,18,0.62);"
                 : "-fx-background-color: rgba(245,240,231,0.72);");
         } else {
+            customBackground.setImage(null);
             customBackground.setVisible(false);
             cpVeil.setStyle("-fx-background-color: linear-gradient(to right, "
                 + "rgba(245,240,231,0.76) 0%, rgba(245,240,231,0.68) 50%, "
@@ -645,10 +647,10 @@ public class HomeView extends StackPane {
         }
         cpBackground.relocate(0.0, 0.0);
         UiStyles.applyCoverViewport(cpBackground, cpBackground.getImage(), w, h);
-        if (appearanceState.getCustomBackgroundImage() != null) {
+        javafx.scene.image.Image activeCustomBg = appearanceState.getActiveCustomBackgroundImage();
+        if (activeCustomBg != null) {
             customBackground.relocate(0.0, 0.0);
-            UiStyles.applyCoverViewport(
-                customBackground, appearanceState.getCustomBackgroundImage(), w, h);
+            UiStyles.applyCoverViewport(customBackground, activeCustomBg, w, h);
         }
         if (blurredBackdropView.isVisible()) {
             blurredBackdropView.relocate(0.0, 0.0);

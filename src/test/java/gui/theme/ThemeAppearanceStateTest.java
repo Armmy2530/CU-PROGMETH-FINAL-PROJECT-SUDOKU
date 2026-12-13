@@ -5,8 +5,12 @@ package gui.theme;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import javafx.scene.image.Image;
+import javafx.scene.image.WritableImage;
 import logic.theme.ThemeColorRole;
 import logic.theme.ThemePalette;
 import org.junit.jupiter.api.Test;
@@ -75,5 +79,32 @@ class ThemeAppearanceStateTest {
             UiStyles.outerNumberPadFill(lightBoardOnDarkOuter),
             UiStyles.outerNumberPadFill(darkBoardOnDarkOuter));
         assertEquals("#D8C8AB", UiStyles.outerDividerColor(lightBoardOnDarkOuter));
+    }
+
+    @Test
+    void customImagesAreActiveOnlyInCustomModeAndPreservedAcrossModeSwitches() {
+        Image bgImage = new WritableImage(4, 4);
+        Image boardImage = new WritableImage(4, 4);
+
+        ThemeAppearanceState custom = ThemeAppearanceState.defaultLight()
+            .withCustomBackgroundImage(bgImage)
+            .withCustomBoardImage(boardImage);
+        assertSame(bgImage, custom.getActiveCustomBackgroundImage());
+        assertSame(boardImage, custom.getActiveCustomBoardImage());
+
+        for (ThemeModeOption preset : new ThemeModeOption[] {
+            ThemeModeOption.LIGHT, ThemeModeOption.DARK, ThemeModeOption.CP_CHULA
+        }) {
+            ThemeAppearanceState switched = custom.withMode(preset);
+            assertNull(switched.getActiveCustomBackgroundImage());
+            assertNull(switched.getActiveCustomBoardImage());
+            assertSame(bgImage, switched.getCustomBackgroundImage());
+            assertSame(boardImage, switched.getCustomBoardImage());
+        }
+
+        ThemeAppearanceState backToCustom = custom.withMode(ThemeModeOption.DARK)
+            .withMode(ThemeModeOption.CUSTOM);
+        assertSame(bgImage, backToCustom.getActiveCustomBackgroundImage());
+        assertSame(boardImage, backToCustom.getActiveCustomBoardImage());
     }
 }
