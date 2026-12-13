@@ -77,7 +77,7 @@ Tracked directly against [`docs/references/ProjectScoringSheet_2025.pdf`](refere
 - [x] Complete User Manual (with screenshots) covering every feature (`docs/REPORT.md`).
 - [x] **Javadoc link placed directly after the User Manual** in the report (`https://armmy2530.github.io/CU-PROGMETH-FINAL-PROJECT-SUDOKU/`).
 - [x] Exported IntelliJ UML diagrams (`docs/uml/*.png`) embedded in report.
-- [x] Compiled A4 Report PDF (`docs/report/CP_Sudoku_Studio_Report.pdf`) via `md-typ-pdf` (fill in Student IDs before final submission).
+- [x] Compiled A4 Report PDF (`docs/report/CP_Sudoku_Studio_Report.pdf`) via `md-typ-pdf` with team member names and Student IDs.
 
 ### 8b. GitHub Deliverables (5 pts — Must push on time!)
 - [x] Merged feature PRs into `main` and published runnable OS JARs + `with-sources.jar` on GitHub Releases (`v1.0.0`).

@@ -1,0 +1,282 @@
+:root {
+  --cp-cream: #f5f0e7;
+  --cp-sand: #ede3d4;
+  --cp-espresso: #231c17;
+  --cp-brown: #49372b;
+  --cp-muted: #6e5c4f;
+  --cp-olive: #6d785b;
+  --cp-terracotta: #b85d3b;
+  --cp-border: rgba(73, 55, 43, 0.16);
+}
+
+.slidev-layout,
+html.dark .slidev-layout {
+  font-family: 'Manrope', sans-serif;
+  background-color: var(--cp-cream) !important;
+  color: var(--cp-espresso) !important;
+  padding: 1.5rem 2.4rem !important;
+  overflow: hidden;
+}
+
+.slidev-layout.cover,
+.slidev-layout.end,
+html.dark .slidev-layout.cover,
+html.dark .slidev-layout.end {
+  background: radial-gradient(circle at 85% 20%, #3a2d24 0%, #231c17 65%) !important;
+  color: #f5f0e7 !important;
+  padding: 2rem 2.75rem !important;
+}
+
+.slidev-layout h1,
+.slidev-layout h2 {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.slidev-layout h1 {
+  font-size: 2.05rem;
+  line-height: 1.1;
+  color: var(--cp-brown) !important;
+  margin-top: 0 !important;
+  margin-bottom: 0.45rem !important;
+}
+
+.slidev-layout h1 code {
+  font-size: 1.55rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 6px;
+  background-color: var(--cp-sand) !important;
+  color: var(--cp-brown) !important;
+}
+
+.slidev-layout.cover h1,
+.slidev-layout.end h1,
+html.dark .slidev-layout.cover h1,
+html.dark .slidev-layout.end h1 {
+  color: #f5f0e7 !important;
+  font-size: 3.1rem;
+}
+
+.cp-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cp-olive);
+  margin-bottom: 0.15rem;
+}
+
+.slidev-layout.cover .cp-eyebrow,
+.slidev-layout.end .cp-eyebrow {
+  color: #c9b597;
+}
+
+.cp-card {
+  background: #ffffff;
+  border: 1px solid var(--cp-border);
+  border-radius: 13px;
+  padding: 0.72rem 0.92rem;
+  box-shadow: 0 5px 16px rgba(45, 32, 20, 0.06);
+}
+
+.cp-card-dark {
+  background: #2c231d;
+  border: 1px solid rgba(245, 240, 231, 0.14);
+  border-radius: 13px;
+  padding: 0.85rem 1rem;
+  color: #f5f0e7;
+}
+
+.cp-pill {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.16rem 0.58rem;
+  border-radius: 999px;
+  background: rgba(109, 120, 91, 0.14);
+  color: #465038;
+}
+
+.cp-pill-warm {
+  background: rgba(184, 93, 59, 0.14);
+  color: #8f3e21;
+}
+
+.cp-pill-dark {
+  background: rgba(245, 240, 231, 0.14);
+  color: #f5f0e7;
+}
+
+.cp-stat {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--cp-terracotta);
+}
+
+.slidev-layout table {
+  font-size: 0.75rem;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.slidev-layout th {
+  background: var(--cp-sand);
+  color: var(--cp-brown);
+  font-weight: 700;
+  text-align: left;
+  padding: 0.36rem 0.55rem;
+}
+
+.slidev-layout td {
+  padding: 0.34rem 0.55rem;
+  border-bottom: 1px solid var(--cp-border);
+  vertical-align: top;
+}
+
+.slidev-layout p {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.slidev-code {
+  font-size: 0.68rem !important;
+  line-height: 1.38 !important;
+  border-radius: 9px !important;
+  padding: 0.55rem 0.7rem !important;
+  margin: 0 !important;
+  overflow-x: hidden !important;
+}
+
+.slidev-layout :not(pre) > code {
+  background-color: #f2ebe0 !important;
+  color: #49372b !important;
+  border-radius: 5px;
+  padding: 0.06rem 0.3rem;
+}
+
+.slidev-layout .cp-card-dark :not(pre) > code {
+  background-color: rgba(245, 240, 231, 0.14) !important;
+  color: #f5f0e7 !important;
+}
+
+.mermaid {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.mermaid svg {
+  max-height: 365px !important;
+  width: auto !important;
+}
+
+.mermaid .edgeLabel,
+.mermaid .edgeLabel p,
+.mermaid .edgeLabel span {
+  background-color: #ffffff !important;
+  color: #231c17 !important;
+  font-weight: 600 !important;
+}
+
+.mermaid .flowchart-link {
+  stroke: #49372b !important;
+}
+
+/* Fix Slidev v51 Goto dialog autocomplete list hanging into top-right when closed */
+#slidev-goto-dialog.-top-20 {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+/* Mini Sudoku visual examples for Hint System slide */
+.mini-board {
+  display: grid;
+  gap: 2px;
+  background: #49372b;
+  padding: 2px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.mini-board-3x3 {
+  grid-template-columns: repeat(3, 28px);
+  grid-template-rows: repeat(3, 28px);
+}
+
+.mini-board-row {
+  grid-template-columns: repeat(4, 38px);
+  grid-template-rows: 36px;
+}
+
+.mini-board-pp {
+  grid-template-columns: repeat(5, 25px);
+  grid-template-rows: repeat(3, 25px);
+}
+
+.mini-cell {
+  background: #ffffff;
+  color: #49372b;
+  font-family: 'Manrope', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  line-height: 1;
+}
+
+.mini-cell.muted {
+  background: #f5f0e7;
+  color: #8c7b6b;
+  font-weight: 600;
+}
+
+.mini-cell.target {
+  background: #d8ead0;
+  color: #2f5724;
+  box-shadow: inset 0 0 0 1.5px #4f7d3e;
+}
+
+.mini-cell.support {
+  background: #f8e3d5;
+  color: #9b4322;
+  box-shadow: inset 0 0 0 1.5px #c46844;
+  font-size: 9.5px;
+}
+
+.mini-cell.elim {
+  background: #fde4e4;
+  color: #b42d2d;
+  box-shadow: inset 0 0 0 1.5px #d45b5b;
+  font-size: 9.5px;
+}
+
+.mini-cell.diag {
+  background: #eee7db;
+  color: #6e5c4f;
+  font-size: 9.5px;
+}
+
+.mini-cell.box-sep {
+  margin-left: 2px;
+}
+
+.mini-blocker {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #9b4322;
+  background: #f8e3d5;
+  border: 1px solid #c46844;
+  border-radius: 4px;
+  padding: 1px 4px;
+  line-height: 1.2;
+  white-space: nowrap;
+}

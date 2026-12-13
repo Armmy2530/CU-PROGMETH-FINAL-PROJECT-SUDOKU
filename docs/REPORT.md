@@ -8,8 +8,8 @@
 
 | Team Member | Student ID | Role Summary |
 | --- | --- | --- |
-| Armmy | `<Student ID 1>` | Domain engine, Sudoku variants, solver/hint pipeline, commands, persistence, CI/CD, JUnit suite |
-| Mai | `<Student ID 2>` | Figma UI/UX design, JavaFX views & custom components, themes, animations, audio |
+| Sutthikan Panla (Armmy) | `6730546121` | Domain engine, Sudoku variants, solver/hint pipeline, commands, persistence, CI/CD, JUnit suite |
+| Wanthana Wongsricha (Mai) | `6832198921` | Figma UI/UX design, JavaFX views & custom components, themes, animations, audio |
 
 ---
 
