@@ -4,6 +4,14 @@
 
 Sudoku Studio is a desktop Multi-Variant Sudoku Platform built with Java 25 and JavaFX 25.0.4, featuring Standard 9×9 and Diagonal 9×9 variants, a multi-strategy step-by-step Hint Engine, Undo/Redo, Autosave, Board Creator, Light/Dark/CP Chula/Custom themes, animations, and bundled audio.
 
+## Project Links & Deliverables
+
+- **Final Project Report (PDF):** [CP_Sudoku_Studio_Report.pdf](docs/report/CP_Sudoku_Studio_Report.pdf)
+- **Final Project Report (Markdown):** [docs/REPORT.md](docs/REPORT.md)
+- **Online Javadoc (GitHub Pages):** [https://armmy2530.github.io/CU-PROGMETH-FINAL-PROJECT-SUDOKU/](https://armmy2530.github.io/CU-PROGMETH-FINAL-PROJECT-SUDOKU/)
+- **Runnable JAR Releases (Linux / Windows / macOS):** [GitHub Releases](https://github.com/Armmy2530/CU-PROGMETH-FINAL-PROJECT-SUDOKU/releases)
+- **UML Class Diagrams:** [docs/uml/](docs/uml/)
+
 ## Tech Stack
 
 - **JDK:** 25 (OpenJDK / Eclipse Temurin 25)
@@ -58,7 +66,7 @@ You can exercise the board variants, puzzle generator, `HintEngine` explanations
 ./gradlew runCli -q --console=plain
 ```
 Inside the `sudoku>` prompt you can run:
-- `new <standard|diagonal> <easy|medium|hard|evil>` — generate a new puzzle
+- `new <standard|diagonal> <easy|medium|hard>` — generate a new puzzle
 - `preset <naked-single|hidden-single|naked-pair|pointing-pair|diagonal-hidden>` — load a strategy showcase board
 - `loadstr <standard|diagonal> <81-char-string>` — load a custom 81-char puzzle
 - `show` — print the coordinate-labeled board and session counters
@@ -97,9 +105,11 @@ CU-PROGMETH-FINAL-PROJECT/
 │   ├── SCORING_CHECKLIST.md      # 70-point rubric tracker
 │   ├── CODING_STYLE.md           # Code review & Checkstyle checklist
 │   ├── ROADMAP.md                # Phased plan with per-step docs & ADRs
+│   ├── REPORT.md                 # Final project report (Markdown source)
 │   ├── adr/                      # Architecture Decision Records
-│   ├── uml/                      # PlantUML sources & generation guide
-│   ├── report/                   # Final project report template
+│   ├── uml/                      # IntelliJ PlantUML sources & rendered PNG class diagrams
+│   ├── report/                   # Compiled A4 final report PDF & captured screenshots
+│   ├── slides/                   # Slidev presentation deck & speaking scripts
 │   └── references/               # Meeting brainstorm (.tldr) & scoring sheet (.pdf)
 └── src/
     ├── main/java/
@@ -112,10 +122,12 @@ CU-PROGMETH-FINAL-PROJECT/
 
 ## Documentation Index
 
+- [Final Project Report (PDF)](docs/report/CP_Sudoku_Studio_Report.pdf)
+- [Final Project Report (Markdown)](docs/REPORT.md)
+- [Online HTML5 Javadoc](https://armmy2530.github.io/CU-PROGMETH-FINAL-PROJECT-SUDOKU/)
 - [Architecture & OOP Design](docs/ARCHITECTURE.md)
 - [70-Point Scoring Checklist](docs/SCORING_CHECKLIST.md)
 - [Coding Style Guide](docs/CODING_STYLE.md)
 - [Development Roadmap](docs/ROADMAP.md)
 - [Architecture Decision Records (ADRs)](docs/adr/README.md)
-- [UML Workflow](docs/uml/README.md)
-- [Final Report Template](docs/report/REPORT_TEMPLATE.md)
+- [UML Diagrams & Workflow](docs/uml/README.md)
