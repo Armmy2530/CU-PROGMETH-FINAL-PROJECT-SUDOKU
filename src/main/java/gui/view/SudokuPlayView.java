@@ -421,11 +421,12 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         this.appearanceState = Objects.requireNonNull(state, "state must not be null");
         this.theme = state.getUiTheme();
         boolean cp = theme == UiTheme.CP;
-        boolean hasCustomBg = state.getCustomBackgroundImage() != null;
+        javafx.scene.image.Image activeCustomBg = state.getActiveCustomBackgroundImage();
+        boolean hasCustomBg = activeCustomBg != null;
 
         onThemeChanged(state.getPalette());
         presentation.setUiTheme(theme);
-        presentation.setCustomBoardImage(state.getCustomBoardImage());
+        presentation.setCustomBoardImage(state.getActiveCustomBoardImage());
         numberPad.setUiTheme(theme);
         statusBar.setUiTheme(theme);
 
@@ -433,7 +434,7 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         if (hasCustomBg) {
             UiStyles.applyCoverViewport(
                 customBackground,
-                state.getCustomBackgroundImage(),
+                activeCustomBg,
                 viewportWidth(),
                 viewportHeight());
             customBackground.setVisible(true);
@@ -442,6 +443,7 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
                 : "-fx-background-color: rgba(245,240,231,0.74);");
             veil.setVisible(true);
         } else {
+            customBackground.setImage(null);
             customBackground.setVisible(false);
             veil.setStyle("-fx-background-color: linear-gradient(to right, "
                 + "rgba(245,240,231,0.96) 0%, rgba(245,240,231,0.92) 48%, "
@@ -559,10 +561,10 @@ public class SudokuPlayView extends StackPane implements ThemeListener {
         }
         background.relocate(0.0, 0.0);
         UiStyles.applyCoverViewport(background, background.getImage(), w, h);
-        if (appearanceState.getCustomBackgroundImage() != null) {
+        javafx.scene.image.Image activeCustomBg = appearanceState.getActiveCustomBackgroundImage();
+        if (activeCustomBg != null) {
             customBackground.relocate(0.0, 0.0);
-            UiStyles.applyCoverViewport(
-                customBackground, appearanceState.getCustomBackgroundImage(), w, h);
+            UiStyles.applyCoverViewport(customBackground, activeCustomBg, w, h);
         }
         if (blurredBackdropView.isVisible()) {
             blurredBackdropView.relocate(0.0, 0.0);
